@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Script from "next/script";
+
 import "./globals.css";
 import Header from "@/components/header/page";
 import CookieConsentBanner from "@/components/footer/cookieConsentBanner";
 import Footer from "@/components/footer/page";
+
+const GOOGLE_ADS_ID = process.env.NEXT_PUBLIC_GOOGLE_ADS_ID!;
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -19,7 +22,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Floremoval Ireland | Professional Moving Services in Ireland",
   description:
-    "Biggest moving and removing company in Ireland, Reliable, affordable moving services across Ireland.",
+    "Biggest moving and removing company in Ireland. Reliable, affordable moving services across Ireland.",
   metadataBase: new URL("https://www.floremoval.com"),
 
   openGraph: {
@@ -47,10 +50,11 @@ export default function RootLayout({
   return (
     <html lang="en">
       <head>
-        {/* ✅ EU CONSENT MODE v2 DEFAULT (required in IE/FR) */}
+        {/* Google Consent Mode v2 */}
         <Script id="consent-default" strategy="beforeInteractive">
           {`
             window.dataLayer = window.dataLayer || [];
+
             function gtag(){dataLayer.push(arguments);}
 
             gtag('consent', 'default', {
@@ -62,32 +66,41 @@ export default function RootLayout({
           `}
         </Script>
 
-        {/* ✅ Google Ads Global Tag */}
+        {/* Google Ads Global Tag */}
         <Script
-          id="gtag-src"
+          id="google-tag"
           strategy="afterInteractive"
-          src="https://www.googletagmanager.com/gtag/js?id=AW-17307716049"
+          src={`https://www.googletagmanager.com/gtag/js?id=${GOOGLE_ADS_ID}`}
         />
 
-        <Script id="gtag-init" strategy="afterInteractive">
+        {/* Initialize Google Tag */}
+        <Script id="google-tag-init" strategy="afterInteractive">
           {`
             window.dataLayer = window.dataLayer || [];
+
             function gtag(){dataLayer.push(arguments);}
+
             gtag('js', new Date());
-            gtag('config', 'AW-17307716049');
+
+            gtag('config', '${GOOGLE_ADS_ID}');
           `}
         </Script>
       </head>
 
-      <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
+      <body
+        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+      >
         <Header />
+
         <CookieConsentBanner />
+
         <main
           className="px-4 md:px-10"
           style={{ paddingTop: "var(--header-h, 96px)" }}
         >
           {children}
         </main>
+
         <Footer />
       </body>
     </html>

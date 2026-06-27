@@ -16,7 +16,6 @@
     "resolveJsonModule": true,
     "isolatedModules": true,
     "jsx": "react-jsx",
-    // "jsx": "react",
     "incremental": true,
     "plugins": [
       {
@@ -27,14 +26,19 @@
       "@/*": [
         "./*"
       ]
-    }
+    },
+    // ✅ THIS FIXES CSS IMPORT TYPE ERROR
+    "types": [
+      "node",
+      "next",
+      "next/types/global"
+    ]
   },
   "include": [
     "next-env.d.ts",
     "**/*.ts",
     "**/*.tsx",
     ".next/types/**/*.ts",
-    "tailwind.config.js",
     ".next/dev/types/**/*.ts"
   ],
   "exclude": [
