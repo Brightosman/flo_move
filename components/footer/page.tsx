@@ -300,7 +300,7 @@
 
 //         {/* Bottom Line */}
 //         <p className="text-xs text-[#777]">
-//           © {new Date().getFullYear()} FloMoving Ireland. All rights reserved.
+//           © {new Date().getFullYear()} FloRemoval Ireland. All rights reserved.
 //         </p>
 //       </div>
 //     </footer>
@@ -309,7 +309,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { FaFacebookF, FaTwitter, FaInstagram } from 'react-icons/fa';
+
 
 export default function Footer() {
   return (
@@ -323,23 +323,14 @@ export default function Footer() {
         <div className="flex justify-center flex-wrap gap-6 text-sm">
           <Link href="/about" className="hover:underline">About</Link>
           <Link href="/services" className="hover:underline">Services</Link>
+          <Link href="/moving-guides" className="hover:underline">Moving guides</Link>
+          <Link href="/estimator" className="hover:underline">Moving cost calculator</Link>
           <Link href="/faq" className="hover:underline">FAQ</Link>
           <Link href="/quote" className="hover:underline">Free Quote</Link>
           <Link href="/contact" className="hover:underline">Contact</Link>
         </div>
 
-        {/* Social Media Icons */}
-        <div className="flex justify-center gap-4 text-[#1B5E20]">
-          <a href="https://facebook.com" target="_blank" rel="noopener noreferrer" aria-label="Facebook">
-            <FaFacebookF className="text-xl hover:text-[#155d28]" />
-          </a>
-          <a href="https://twitter.com" target="_blank" rel="noopener noreferrer" aria-label="Twitter">
-            <FaTwitter className="text-xl hover:text-[#155d28]" />
-          </a>
-          <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" aria-label="Instagram">
-            <FaInstagram className="text-xl hover:text-[#155d28]" />
-          </a>
-        </div>
+        <a className="inline-block font-bold" href="tel:+353899703503">089 970 3503</a>
 
         {/* Newsletter Signup */}
         <form className="flex flex-col md:flex-row justify-center items-center gap-3 mt-4">

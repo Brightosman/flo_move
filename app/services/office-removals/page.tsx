@@ -1,7 +1,7 @@
-'use client';
+export { metadata } from "./metadata";
 
-import React from 'react';
-import ServiceLayout from '@/components/Service/ServiceLayout';
+import React from "react";
+import ServiceLayout from "@/components/Service/ServiceLayout";
 
 export default function OfficeRemovalsPage() {
   const faqs = [
@@ -29,10 +29,10 @@ export default function OfficeRemovalsPage() {
 
   return (
     <ServiceLayout
-      title="Office Removals Ireland | FloRemoval"
+      title="Office Removals Ireland"
       description="Professional office removals across Ireland. Fully insured movers specialising in efficient business relocations with minimal downtime."
-      heroImage="/images/services/office-hero.jpg"
-      heroAlt="Office relocation service"
+      heroImage="/images/solutions/Solutions-2.png"
+      heroAlt=""
       contactPhone="089-970-3503"
     >
       <script
@@ -41,12 +41,12 @@ export default function OfficeRemovalsPage() {
           __html: JSON.stringify({
             "@context": "https://schema.org",
             "@type": "FAQPage",
-            "mainEntity": faqs.map((faq) => ({
+            mainEntity: faqs.map((faq) => ({
               "@type": "Question",
-              "name": faq.question,
-              "acceptedAnswer": {
+              name: faq.question,
+              acceptedAnswer: {
                 "@type": "Answer",
-                "text": faq.answer,
+                text: faq.answer,
               },
             })),
           }),
@@ -55,14 +55,14 @@ export default function OfficeRemovalsPage() {
 
       <section className="bg-[#f9f7f3] px-6 md:px-20 py-12 text-[#555]">
         <div className="max-w-5xl mx-auto space-y-6">
-
-          <h1 className="text-4xl font-bold text-[#1B5E20]">
+          <h2 className="text-4xl font-bold text-[#1B5E20]">
             Professional Office Removals in Ireland
-          </h1>
+          </h2>
 
           <p>
-            FloRemoval specialises in professional office removals across Ireland.
-            We help businesses relocate efficiently, safely, and with minimal disruption.
+            FloRemoval specialises in professional office removals across
+            Ireland. We help businesses relocate efficiently, safely, and with
+            minimal disruption.
           </p>
 
           <h2 className="text-3xl font-bold text-[#1B5E20]">
@@ -70,9 +70,9 @@ export default function OfficeRemovalsPage() {
           </h2>
 
           <p>
-            We understand that downtime costs money.
-            That’s why our team plans every stage of your office move carefully,
-            offering flexible scheduling including evenings and weekends.
+            We understand that downtime costs money. That’s why our team plans
+            every stage of your office move carefully, offering flexible
+            scheduling including evenings and weekends.
           </p>
 
           <h2 className="text-3xl font-bold text-[#1B5E20]">
@@ -81,7 +81,8 @@ export default function OfficeRemovalsPage() {
 
           <p>
             From desks and meeting tables to IT systems and confidential files,
-            we pack and transport everything securely using professional materials and techniques.
+            we pack and transport everything securely using professional
+            materials and techniques.
           </p>
 
           <h2 className="text-3xl font-bold text-[#1B5E20]">
@@ -89,8 +90,8 @@ export default function OfficeRemovalsPage() {
           </h2>
 
           <p>
-            We provide office removals throughout Dublin, Cork, Galway, Limerick,
-            and across Ireland. No matter the size of your business,
+            We provide office removals throughout Dublin, Cork, Galway,
+            Limerick, and across Ireland. No matter the size of your business,
             FloRemoval delivers a smooth relocation experience.
           </p>
 
@@ -99,11 +100,13 @@ export default function OfficeRemovalsPage() {
           </h2>
 
           <p>
-            Call <a href="tel:0899703503" className="text-[#1B5E20] font-semibold">089-970-3503</a>
-            for a free, no-obligation quote and let our experienced team
-            handle your office move professionally.
+            Call{" "}
+            <a href="tel:0899703503" className="text-[#1B5E20] font-semibold">
+              089-970-3503
+            </a>
+            for a free, no-obligation quote and let our experienced team handle
+            your office move professionally.
           </p>
-
         </div>
       </section>
     </ServiceLayout>

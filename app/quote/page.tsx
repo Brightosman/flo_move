@@ -1,843 +1,752 @@
-
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import { useJsApiLoader, Autocomplete } from "@react-google-maps/api";
+import PackingControls from "../estimator/PackingControls";
+import { useRef, useState } from "react";
+import { Autocomplete } from "@react-google-maps/api";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  CircleCheck,
+  MapPin,
+  Phone,
+  Truck,
+  Search,
+  Minus,
+  Plus,
+  CalendarDays,
+  Package,
+  Sofa,
+  CookingPot,
+  BedDouble,
+  Warehouse,
+  LayoutGrid,
+} from "lucide-react";
+import PlanDetails from "../estimator/PlanDetails";
+import { priceRange } from "../estimator/calculation";
+import { clamp, eur, useMove } from "../estimator/useMove";
 
-// ---------------- Types ----------------
-export type Category =
-  | "Living & Dining Room"
-  | "Kitchen & Appliances"
-  | "Bedroom(s) & Office"
-  | "Garage & Cellar"
-  | "Others";
-
-export type Item = {
-  id: string;
-  name: string;
-  category: Category;
-  volumeM3: number;      // packed volume per unit (m³)
-  surchargeEUR?: number; // optional handling per unit
-  keywords?: string[];   // extra search keywords
+const roomIcons: Record<string, typeof Sofa> = {
+  "Living & Dining Room": Sofa,
+  "Kitchen & Appliances": CookingPot,
+  "Bedroom(s) & Office": BedDouble,
+  "Garage & Cellar": Warehouse,
+  Others: Package,
+  "All items": LayoutGrid,
 };
 
-// ---------------- Catalog ----------------
-const CATALOG: Item[] = [
-  // Living & Dining Room
-  { id: "sofa_3", name: "Sofa (3-seater)", category: "Living & Dining Room", volumeM3: 1.5 },
-  { id: "sofa_corner", name: "Corner sofa", category: "Living & Dining Room", volumeM3: 2.2 },
-  { id: "armchair", name: "Armchair", category: "Living & Dining Room", volumeM3: 0.6 },
-  { id: "recliner", name: "Recliner chair", category: "Living & Dining Room", volumeM3: 0.8 },
-  { id: "coffee_table", name: "Coffee table", category: "Living & Dining Room", volumeM3: 0.3 },
-  { id: "side_table", name: "Side table", category: "Living & Dining Room", volumeM3: 0.2 },
-  { id: "tv_55", name: "TV up to 55\"", category: "Living & Dining Room", volumeM3: 0.2 },
-  { id: "tv_65_plus", name: "TV 65\"+", category: "Living & Dining Room", volumeM3: 0.3 },
-  { id: "tv_stand", name: "TV stand / unit", category: "Living & Dining Room", volumeM3: 0.4 },
-  { id: "dining_table", name: "Dining table", category: "Living & Dining Room", volumeM3: 1.2 },
-  { id: "dining_chair", name: "Dining chair", category: "Living & Dining Room", volumeM3: 0.2 },
-  { id: "bookcase", name: "Bookcase (tall)", category: "Living & Dining Room", volumeM3: 0.8 },
-  { id: "lamp_floor", name: "Floor lamp", category: "Living & Dining Room", volumeM3: 0.15 },
-  { id: "frame_large", name: "Large picture / frame", category: "Living & Dining Room", volumeM3: 0.08 },
-
-  // Kitchen & Appliances
-  { id: "fridge_freezer", name: "Fridge-freezer", category: "Kitchen & Appliances", volumeM3: 0.8, surchargeEUR: 10 },
-  { id: "fridge_under", name: "Fridge (under-counter)", category: "Kitchen & Appliances", volumeM3: 0.4, surchargeEUR: 10 },
-  { id: "washing_machine", name: "Washing machine", category: "Kitchen & Appliances", volumeM3: 0.5, surchargeEUR: 10 },
-  { id: "tumble_dryer", name: "Tumble dryer", category: "Kitchen & Appliances", volumeM3: 0.5, surchargeEUR: 10 },
-  { id: "dishwasher", name: "Dishwasher", category: "Kitchen & Appliances", volumeM3: 0.5, surchargeEUR: 10 },
-  { id: "oven_cooker", name: "Oven / cooker", category: "Kitchen & Appliances", volumeM3: 0.7, surchargeEUR: 10 },
-  { id: "microwave", name: "Microwave", category: "Kitchen & Appliances", volumeM3: 0.1 },
-  { id: "kitchen_table", name: "Kitchen table", category: "Kitchen & Appliances", volumeM3: 0.8 },
-  { id: "bar_stool", name: "Bar stool", category: "Kitchen & Appliances", volumeM3: 0.15 },
-
-  // Bedroom(s) & Office
-  { id: "bed_double", name: "Bed frame (double)", category: "Bedroom(s) & Office", volumeM3: 1.2 },
-  { id: "bed_king", name: "Bed frame (king)", category: "Bedroom(s) & Office", volumeM3: 1.5 },
-  { id: "mattress_double", name: "Mattress (double)", category: "Bedroom(s) & Office", volumeM3: 0.7 },
-  { id: "wardrobe_2dr", name: "Wardrobe (2-door)", category: "Bedroom(s) & Office", volumeM3: 1.5 },
-  { id: "wardrobe_3dr", name: "Wardrobe (3-door)", category: "Bedroom(s) & Office", volumeM3: 2.1 },
-  { id: "chest_drawers", name: "Chest of drawers", category: "Bedroom(s) & Office", volumeM3: 0.7 },
-  { id: "bedside", name: "Bedside table", category: "Bedroom(s) & Office", volumeM3: 0.2 },
-  { id: "desk_std", name: "Desk (standard)", category: "Bedroom(s) & Office", volumeM3: 0.8 },
-  { id: "desk_large", name: "Desk (large)", category: "Bedroom(s) & Office", volumeM3: 1.1 },
-  { id: "office_chair", name: "Office chair", category: "Bedroom(s) & Office", volumeM3: 0.3 },
-  { id: "pc_tower", name: "PC / tower", category: "Bedroom(s) & Office", volumeM3: 0.1 },
-  { id: "monitor", name: "Monitor", category: "Bedroom(s) & Office", volumeM3: 0.08 },
-
-  // Garage & Cellar
-  { id: "bicycle", name: "Bicycle", category: "Garage & Cellar", volumeM3: 0.5 },
-  { id: "lawn_mower", name: "Lawn mower", category: "Garage & Cellar", volumeM3: 0.6 },
-  { id: "tool_chest", name: "Tool chest", category: "Garage & Cellar", volumeM3: 0.5 },
-  { id: "shelves_garage", name: "Shelving unit (garage)", category: "Garage & Cellar", volumeM3: 0.9 },
-  { id: "box_large", name: "Box (large)", category: "Garage & Cellar", volumeM3: 0.1 },
-  { id: "box_medium", name: "Box (medium)", category: "Garage & Cellar", volumeM3: 0.07 },
-  { id: "ladder", name: "Ladder", category: "Garage & Cellar", volumeM3: 0.3 },
-  { id: "garden_set", name: "Garden furniture set", category: "Garage & Cellar", volumeM3: 1.2 },
-
-  // Others
-  { id: "suitcase", name: "Suitcase", category: "Others", volumeM3: 0.1 },
-  { id: "mirror", name: "Mirror (large)", category: "Others", volumeM3: 0.1 },
-  { id: "rug", name: "Rug", category: "Others", volumeM3: 0.2 },
-  { id: "planter", name: "Planter / pot", category: "Others", volumeM3: 0.15 },
-  { id: "artwork", name: "Artwork (framed)", category: "Others", volumeM3: 0.05 },
-  { id: "piano_upright", name: "Piano (upright)", category: "Others", volumeM3: 1.5, surchargeEUR: 80 },
-  { id: "treadmill", name: "Treadmill", category: "Others", volumeM3: 1.0, surchargeEUR: 20 },
-  { id: "vacuum", name: "Vacuum cleaner", category: "Others", volumeM3: 0.12 },
+const steps = ["Items", "Route", "Contact"];
+const headings = [
+  "What are you taking?",
+  "Where are you moving?",
+  "How can we reach you?",
 ];
+const field =
+  "mt-2 block w-full min-w-0 rounded-xl border border-stone-300 bg-white px-4 py-3 text-base font-normal text-stone-900 outline-none placeholder:text-stone-500 focus:border-green-800 focus:ring-4 focus:ring-green-800/10";
+const action =
+  "inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#1B5E20] px-6 py-3 font-bold text-white transition hover:bg-green-900 disabled:opacity-60";
 
-const CATEGORIES: Category[] = [
-  "Living & Dining Room",
-  "Kitchen & Appliances",
-  "Bedroom(s) & Office",
-  "Garage & Cellar",
-  "Others",
-];
+export default function QuotePage() {
+  const m = useMove();
+  const [step, setStep] = useState(0);
+  const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">(
+    "idle",
+  );
+  const title = useRef<HTMLHeadingElement>(null);
+  const selected = m.inventory.filter((item) => m.quantities[item.id]);
+  const [allRooms, setAllRooms] = useState(false);
+  const room = allRooms ? "All items" : m.activeCategory;
+  const items = m.searchLower
+    ? m.filteredAll
+    : allRooms
+      ? m.inventory
+      : m.inventory.filter((item) => item.category === m.activeCategory);
+  const busy = status === "sending";
 
-// ---------------- Pricing model (Ireland defaults; pre-VAT) ----------------
-const DEFAULT_PRICING = {
-  baseFeeEUR: 80,
-  ratePerM3EUR: 35,
-  ratePerKmEUR: 1.2, // distance-based pricing
-  minChargeEUR: 150,
-  includeVAT: true,
-  vatRate: 0.23,
-  // Access surcharges
-  stairsPerFloorEUR: 10, // per floor, origin + destination
-  longCarryEUR: 15, // long carry / elevator unavailable
-  parkingRestrictionEUR: 20,
-};
+  function go(next: number) {
+    setStep(next);
+    setStatus("idle");
+    requestAnimationFrame(() => title.current?.focus());
+  }
 
-// ---------------- Helpers ----------------
-function eur(value: number) {
-  return new Intl.NumberFormat("en-IE", {
-    style: "currency",
-    currency: "EUR",
-    maximumFractionDigits: 0,
-  }).format(value);
-}
-function clamp(n: number, min = 0, max = 999) {
-  return Math.min(max, Math.max(min, Math.round(n)));
-}
-const LS_KEY = "floremoval_estimator_v3";
-
-// Google Maps loader
-const libraries: Array<"places"> = ["places"];
-
-// ---------------- Main Component ----------------
-export default function EstimatorPage() {
-  const [activeCategory, setActiveCategory] = useState<Category>(CATEGORIES[0]);
-  const [search, setSearch] = useState("");
-  const [quantities, setQuantities] = useState<Record<string, number>>({});
-  const [pricing, setPricing] = useState(DEFAULT_PRICING);
-
-  // Quote form fields
-  const [form, setForm] = useState({ name: "", email: "", phone: "", date: "", notes: "" });
-
-  // Address + Maps
-  const pickupRef = useRef<HTMLInputElement>(null);
-  const destinationRef = useRef<HTMLInputElement>(null);
-  const [pickupAC, setPickupAC] = useState<any>(null);
-  const [destinationAC, setDestinationAC] = useState<any>(null);
-  const [pickupAddress, setPickupAddress] = useState("");
-  const [destinationAddress, setDestinationAddress] = useState("");
-  const [pickupLL, setPickupLL] = useState<{ lat: number; lng: number } | null>(null);
-  const [destinationLL, setDestinationLL] = useState<{ lat: number; lng: number } | null>(null);
-  const [distanceKm, setDistanceKm] = useState<number>(0);
-  const [driveDurationMin, setDriveDurationMin] = useState<number>(0);
-
-  // Access surcharges
-  const [floorsOrigin, setFloorsOrigin] = useState(0);
-  const [floorsDest, setFloorsDest] = useState(0);
-  const [longCarry, setLongCarry] = useState(false);
-  const [parkingIssues, setParkingIssues] = useState(false);
-
-  const { isLoaded } = useJsApiLoader({
-    googleMapsApiKey:
-      (process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY as string | undefined) ??
-      (process.env.NEXT_PUBLIC_Maps_API_KEY as string | undefined) ??
-      "",
-    libraries,
-  });
-
-  // Persist
-  useEffect(() => {
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (busy || (step === 2 && (m.routePending || !m.pricingCalc))) return;
+    if (step === 0 && !m.totalItems) return setStatus("error");
+    if (step < 2) return go(step + 1);
+    setStatus("sending");
     try {
-      const raw = localStorage.getItem(LS_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed?.quantities) setQuantities(parsed.quantities);
-        if (parsed?.pricing) setPricing({ ...DEFAULT_PRICING, ...parsed.pricing });
-      }
-    } catch (e) {
-      /* ignore */
+      await m.sendRequest();
+      setStatus("sent");
+      requestAnimationFrame(() => title.current?.focus());
+    } catch {
+      setStatus("error");
     }
-  }, []);
-  useEffect(() => {
-    localStorage.setItem(LS_KEY, JSON.stringify({ quantities, pricing }));
-  }, [quantities, pricing]);
+  }
 
-  // Build filtered items (search across entire catalog, regardless of category)
-  const searchLower = search.trim().toLowerCase();
-  const filteredAll = useMemo(() => {
-    if (!searchLower) return CATALOG;
-    return CATALOG.filter(
-      (i) =>
-        i.name.toLowerCase().includes(searchLower) ||
-        i.id.toLowerCase().includes(searchLower) ||
-        (i.keywords || []).some((k) => k.toLowerCase().includes(searchLower))
+  if (!m.ready)
+    return (
+      <section className="-mx-4 min-h-screen bg-[#f7f6f0] px-4 py-8 text-[#153e2c] md:-mx-10 md:px-10 md:py-12"><div className="mx-auto max-w-6xl"><Intro/><p className="p-12 text-center" role="status">
+        {m.catalogueError
+          ? "Catalogue unavailable. Please reload or call 089 970 3503."
+          : "Loading items…"}
+      </p></div></section>
     );
-  }, [searchLower]);
-
-  const itemsByCategory = useMemo(() => {
-    // When searching, show ALL results in a single list, ignore category tabs
-    if (searchLower) return [{ category: "Others" as Category, items: filteredAll, isSearch: true }];
-    return CATEGORIES.map((cat) => ({
-      category: cat,
-      items: CATALOG.filter((i) => i.category === cat),
-      isSearch: false,
-    }));
-  }, [searchLower, filteredAll]);
-
-  // Totals
-  const { totalVolume, totalSurcharge, totalItems } = useMemo(() => {
-    let volume = 0,
-      surcharge = 0,
-      count = 0;
-    for (const item of CATALOG) {
-      const q = quantities[item.id] || 0;
-      if (!q) continue;
-      volume += item.volumeM3 * q;
-      if (item.surchargeEUR) surcharge += item.surchargeEUR * q;
-      count += q;
-    }
-    return { totalVolume: volume, totalSurcharge: surcharge, totalItems: count };
-  }, [quantities]);
-
-  // Distance calculation & geocode fallback
-  useEffect(() => {
-    const g: any = (window as any).google;
-    if (!isLoaded || !g) return;
-
-    (async () => {
-      try {
-        if (!pickupLL && pickupAddress) {
-          const geo = new g.maps.Geocoder();
-          const r = await geo.geocode({ address: pickupAddress });
-          const loc = r?.results?.[0]?.geometry?.location;
-          if (loc) setPickupLL({ lat: loc.lat(), lng: loc.lng() });
-        }
-        if (!destinationLL && destinationAddress) {
-          const geo = new g.maps.Geocoder();
-          const r = await geo.geocode({ address: destinationAddress });
-          const loc = r?.results?.[0]?.geometry?.location;
-          if (loc) setDestinationLL({ lat: loc.lat(), lng: loc.lng() });
-        }
-      } catch (e) {
-        /* ignore */
-      }
-    })();
-
-    if (!pickupLL || !destinationLL) return;
-
-    const svc = new g.maps.DistanceMatrixService();
-    svc.getDistanceMatrix(
-      {
-        origins: [pickupLL],
-        destinations: [destinationLL],
-        travelMode: "DRIVING",
-        unitSystem: g.maps.UnitSystem.METRIC,
-      },
-      (res: any, status: any) => {
-        if (status === "OK" && res?.rows?.[0]?.elements?.[0]?.status === "OK") {
-          const el = res.rows[0].elements[0];
-          setDistanceKm(el.distance.value / 1000);
-          setDriveDurationMin(el.duration.value / 60);
-        }
-      }
+  if (status === "sent")
+    return (
+      <section className="mx-auto my-16 max-w-xl rounded-3xl bg-green-50 p-10 text-center text-green-950">
+        <CircleCheck className="mx-auto mb-5" size={48} />
+        <h1 ref={title} tabIndex={-1} className="text-3xl font-bold">
+          Quote request sent
+        </h1>
+        <p className="my-5">
+          Thanks, {m.form.name}. Our team will review your move and contact you
+          about your quote.
+        </p>
+        <a href="/" className={action}>
+          Back to home
+        </a>
+      </section>
     );
-  }, [isLoaded, pickupAddress, destinationAddress, pickupLL, destinationLL]);
 
-  // Pricing calc
-  const accessCost = useMemo(() => {
-    const floorsCost = (floorsOrigin + floorsDest) * pricing.stairsPerFloorEUR;
-    const longCarryCost = longCarry ? pricing.longCarryEUR : 0;
-    const parkingCost = parkingIssues ? pricing.parkingRestrictionEUR : 0;
-    return floorsCost + longCarryCost + parkingCost;
-  }, [floorsOrigin, floorsDest, longCarry, parkingIssues, pricing]);
-
-  const pricingCalc = useMemo(() => {
-    const distanceCost = distanceKm * pricing.ratePerKmEUR;
-    const base = pricing.baseFeeEUR + totalSurcharge + pricing.ratePerM3EUR * totalVolume + distanceCost + accessCost;
-    const preMin = Math.max(base, pricing.minChargeEUR);
-    const vat = pricing.includeVAT ? preMin * pricing.vatRate : 0;
-    const grand = preMin + vat;
-    return { base, preMin, vat, grand, distanceCost };
-  }, [pricing, totalVolume, totalSurcharge, distanceKm, accessCost]);
-
-  // Quantity helpers
-  function setQty(id: string, next: number) {
-    setQuantities((prev) => ({ ...prev, [id]: clamp(next) }));
-  }
-  function clearAll() {
-    setQuantities({});
-  }
-
-  // Share link
-  function shareLink() {
-    const params = new URLSearchParams();
-    params.set(
-      "q",
-      Object.entries(quantities)
-        .filter(([, v]) => v && v > 0)
-        .map(([k, v]) => `${k}:${v}`)
-        .join(",")
-    );
-    params.set("p", JSON.stringify(pricing));
-    const url = `${window.location.origin}${window.location.pathname}?${params.toString()}`;
-    navigator.clipboard.writeText(url).catch(() => {});
-    alert("Sharable link copied to clipboard");
-  }
-
-  // Prefer AC geometry; fallback to geocode typed value if needed
-  async function onPlaceChanged(which: "pickup" | "destination") {
-    const g = (window as any).google as any;
-    const ac = which === "pickup" ? pickupAC : destinationAC;
-    const input = which === "pickup" ? pickupRef.current : destinationRef.current;
-    const val = input?.value || "";
-
-    if (which === "pickup") setPickupAddress(val);
-    else setDestinationAddress(val);
-
-    // Prefer geometry from Autocomplete
-    const place = ac?.getPlace?.();
-    const loc = place?.geometry?.location;
-    if (loc) {
-      const ll = { lat: loc.lat(), lng: loc.lng() };
-      if (which === "pickup") setPickupLL(ll);
-      else setDestinationLL(ll);
-      return;
-    }
-
-    // Fallback: geocode typed address
-    if (g && val) {
-      try {
-        const geocoder = new g.maps.Geocoder();
-        const { results } = await geocoder.geocode({ address: val });
-        const gl = results?.[0]?.geometry?.location;
-        if (gl) {
-          const ll = { lat: gl.lat(), lng: gl.lng() };
-          if (which === "pickup") setPickupLL(ll);
-          else setDestinationLL(ll);
-        }
-      } catch (e) {
-        /* ignore */
-      }
-    }
-  }
-
-  // Apply preset quantities
-  function applyPreset(preset: "Studio" | "1-bed" | "2-bed") {
-    const q: Record<string, number> = {};
-    const add = (id: string, n: number) => (q[id] = (q[id] || 0) + n);
-
-    if (preset === "Studio") {
-      add("armchair", 1);
-      add("coffee_table", 1);
-      add("tv_55", 1);
-      add("box_medium", 15);
-      add("box_large", 5);
-      add("desk_std", 1);
-      add("office_chair", 1);
-      add("bed_double", 1);
-      add("mattress_double", 1);
-    }
-    if (preset === "1-bed") {
-      add("sofa_3", 1);
-      add("armchair", 1);
-      add("coffee_table", 1);
-      add("tv_55", 1);
-      add("dining_table", 1);
-      add("dining_chair", 4);
-      add("bookcase", 1);
-      add("fridge_freezer", 1);
-      add("washing_machine", 1);
-      add("bed_double", 1);
-      add("mattress_double", 1);
-      add("wardrobe_2dr", 1);
-      add("box_medium", 25);
-      add("box_large", 10);
-    }
-    if (preset === "2-bed") {
-      add("sofa_3", 1);
-      add("armchair", 2);
-      add("coffee_table", 1);
-      add("tv_55", 1);
-      add("dining_table", 1);
-      add("dining_chair", 6);
-      add("bookcase", 2);
-      add("fridge_freezer", 1);
-      add("washing_machine", 1);
-      add("dishwasher", 1);
-      add("bed_double", 2);
-      add("mattress_double", 2);
-      add("wardrobe_2dr", 2);
-      add("box_medium", 40);
-      add("box_large", 16);
-    }
-
-    setQuantities(q);
-  }
-
-  // Submit quote to your API (includes itemsDetailed for prettier email)
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    try {
-      const itemsDetailed = Object.entries(quantities)
-        .filter(([, q]) => (q || 0) > 0)
-        .map(([id, q]) => {
-          const it = CATALOG.find((x) => x.id === id)!;
-          return { id, name: it.name, volumeM3: it.volumeM3, surchargeEUR: it.surchargeEUR || 0, qty: q };
-        });
-
-      const payload = {
-        ...form,
-        pickup: pickupAddress,
-        destination: destinationAddress,
-        distanceKm,
-        driveDurationMin,
-        quantities,
-        itemsDetailed,
-        totals: {
-          items: totalItems,
-          volumeM3: totalVolume,
-          handlingSurchargesEUR: totalSurcharge,
-          distanceCostEUR: pricingCalc.distanceCost,
-          accessCostEUR: accessCost,
-          subtotalEUR: pricingCalc.preMin,
-          vatEUR: pricing.includeVAT ? pricingCalc.vat : 0,
-          totalEUR: pricingCalc.grand,
-        },
-        pricing,
-      };
-
-      const res = await fetch("/api/quote/request-quote", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (res.ok) alert("Thanks! We’ll get back to you shortly with a quote.");
-      else alert("Something went wrong. Please try again.");
-    } catch (err) {
-      console.error(err);
-      alert("Error sending request.");
-    }
-  }
-
-  if (!isLoaded) return <p className="text-center mt-12">Loading Google Maps…</p>;
-
-  // ---------------- UI ----------------
   return (
-    <section className="bg-[#f9f7f3] min-h-screen py-6 sm:py-10 px-4 sm:px-6 md:px-10">
-      <div className="max-w-6xl mx-auto bg-white shadow-lg rounded-2xl p-4 sm:p-6 md:p-8">
-        <header className="mb-4 sm:mb-6 text-center">
-          <h1 className="text-2xl sm:text-3xl font-bold text-[#1B5E20]">Volume & Cost Estimator</h1>
-          <p className="mt-1 text-sm sm:text-base text-[#555]">
-            Estimate total volume (m³) and cost for your move in Ireland.
-          </p>
-        </header>
-
-        {/* Address + date + contact */}
-        <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-5 mb-6 sm:mb-8">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
-            <Autocomplete
-              onLoad={(ac) => setPickupAC(ac)}
-              options={{ fields: ["geometry", "formatted_address", "name"] }}
-              onPlaceChanged={() => onPlaceChanged("pickup")}
-            >
-              <input
-                ref={pickupRef}
-                placeholder="Pickup Address / Location"
-                className="w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1B5E20]"
-                value={pickupAddress}
-                onChange={(e) => setPickupAddress(e.target.value)}
-              />
-            </Autocomplete>
-
-            <Autocomplete
-              onLoad={(ac) => setDestinationAC(ac)}
-              options={{ fields: ["geometry", "formatted_address", "name"] }}
-              onPlaceChanged={() => onPlaceChanged("destination")}
-            >
-              <input
-                ref={destinationRef}
-                placeholder="Destination Address"
-                className="w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1B5E20]"
-                value={destinationAddress}
-                onChange={(e) => setDestinationAddress(e.target.value)}
-              />
-            </Autocomplete>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
-            <input
-              type="text"
-              placeholder="Your Full Name"
-              className="px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1B5E20]"
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-              required
-            />
-            <input
-              type="email"
-              placeholder="Email Address"
-              className="px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1B5E20]"
-              value={form.email}
-              onChange={(e) => setForm({ ...form, email: e.target.value })}
-              required
-            />
-            <input
-              type="tel"
-              placeholder="Phone Number"
-              className="px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1B5E20]"
-              value={form.phone}
-              onChange={(e) => setForm({ ...form, phone: e.target.value })}
-              required
-            />
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
-            <input
-              type="date"
-              className="px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1B5E20]"
-              value={form.date}
-              onChange={(e) => setForm({ ...form, date: e.target.value })}
-              required
-            />
-            <select
-              className="px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1B5E20]"
-              onChange={(e) => applyPreset(e.target.value as any)}
-              defaultValue=""
-            >
-              <option value="" disabled>
-                Choose size preset (optional)
-              </option>
-              <option value="Studio">Studio</option>
-              <option value="1-bed">1 bed</option>
-              <option value="2-bed">2 bed</option>
-            </select>
-            <textarea
-              placeholder="Any additional notes or requests?"
-              className="px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1B5E20] h-[48px]"
-              value={form.notes}
-              onChange={(e) => setForm({ ...form, notes: e.target.value })}
-            />
-          </div>
-
-          {/* Access inputs */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
-            <LabeledNumberSm label="Floors (origin)" value={floorsOrigin} onChange={setFloorsOrigin} />
-            <LabeledNumberSm label="Floors (destination)" value={floorsDest} onChange={setFloorsDest} />
-            <label className="flex items-center gap-2 px-3 py-3 border rounded-lg">
-              <input type="checkbox" className="h-5 w-5" checked={longCarry} onChange={(e) => setLongCarry(e.target.checked)} />
-              <span className="text-sm">Long carry / no lift</span>
-            </label>
-            <label className="flex items-center gap-2 px-3 py-3 border rounded-lg">
-              <input type="checkbox" className="h-5 w-5" checked={parkingIssues} onChange={(e) => setParkingIssues(e.target.checked)} />
-              <span className="text-sm">Parking restrictions</span>
-            </label>
-          </div>
-
-          {/* Submit */}
-          <button
-            type="submit"
-            className="w-full bg-[#1B5E20] hover:bg-[#155d28] text-white py-3 sm:py-3.5 rounded-xl text-base sm:text-lg font-semibold shadow-md transition"
+    <section className="-mx-4 bg-[#f7f6f0] px-4 py-8 text-[#153e2c] md:-mx-10 md:px-10 md:py-12">
+      <div className="mx-auto max-w-6xl">
+        <Intro/>
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.8fr)_minmax(320px,1fr)]">
+          <form
+            onSubmit={submit}
+            className="min-w-0 rounded-3xl border border-stone-200 bg-white p-5 shadow-sm sm:p-8"
           >
-            Submit Quote Request
-          </button>
-        </form>
-
-        {/* Controls */}
-        <div className="mb-4 sm:mb-6 flex flex-wrap items-center gap-2">
-          {!searchLower && (
-            <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1 w-full sm:w-auto">
-              {CATEGORIES.map((cat) => (
-                <button
-                  key={cat}
-                  onClick={() => setActiveCategory(cat)}
-                  className={`whitespace-nowrap rounded-2xl border px-3 py-2 text-sm ${
-                    cat === activeCategory ? "bg-[#1B5E20] text-white" : "hover:bg-[#f0f8f2]"
-                  }`}
+            {m.removedItems && (
+              <p role="status" className="mb-4 text-amber-900">
+                Some saved items are no longer available. Review your selection
+                before continuing.
+              </p>
+            )}
+            <ol className="mb-7 flex items-center border-b border-stone-200 pb-6">
+              {steps.map((label, i) => (
+                <li
+                  key={label}
+                  aria-current={step === i ? "step" : undefined}
+                  className={`flex items-center ${i ? "flex-1 before:mx-2 before:h-px before:flex-1 before:bg-stone-200 sm:before:mx-5" : ""}`}
                 >
-                  {cat}
-                </button>
+                  <button
+                    type="button"
+                    disabled={i >= step || busy}
+                    onClick={() => go(i)}
+                    className={`flex items-center gap-1.5 text-xs font-bold sm:text-base ${i > step ? "text-stone-500" : ""}`}
+                  >
+                    <span
+                      className={`grid h-6 w-6 place-items-center rounded-full text-sm sm:h-8 sm:w-8 ${i === step ? "bg-green-800 text-white" : i < step ? "bg-green-100" : "bg-stone-100"}`}
+                    >
+                      {i < step ? <Check size={16} /> : i + 1}
+                    </span>
+                    {label}
+                  </button>
+                </li>
               ))}
-            </div>
-          )}
-          <div className="flex gap-2 w-full sm:w-auto">
-            <input
-              placeholder="Search all items..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="flex-1 sm:w-64 px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1B5E20] text-sm"
-            />
-            <button
-              onClick={shareLink}
-              className="flex-1 sm:flex-none rounded-2xl bg-[#1B5E20] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#155d28]"
+            </ol>
+            <h2
+              tabIndex={-1}
+              ref={title}
+              className="mb-5 scroll-mt-32 text-2xl font-bold outline-none"
             >
-              Copy link
-            </button>
-            <button
-              onClick={clearAll}
-              className="flex-1 sm:flex-none rounded-2xl border px-4 py-2.5 text-sm hover:bg-[#f0f8f2]"
+              {headings[step]}
+            </h2>
+            <fieldset
+              disabled={busy}
+              className="min-w-0 space-y-5 text-sm font-bold"
             >
-              Clear
-            </button>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-          {/* LEFT: Items */}
-          <section className="lg:col-span-2">
-            <div className="space-y-4 sm:space-y-6">
-              {itemsByCategory.map(({ category, items, isSearch }) => (
-                <div key={category} className={!isSearch && category !== activeCategory ? "hidden" : "block"}>
-                  {!isSearch && <h2 className="mb-3 text-lg font-semibold">{category}</h2>}
-                  {isSearch && <h2 className="mb-3 text-lg font-semibold">Search results</h2>}
-
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    {items.map((item) => {
-                      const qty = quantities[item.id] || 0;
+              {step === 1 && (
+                <>
+                  {(["pickup", "destination"] as const).map((which) => {
+                    const pickup = which === "pickup";
+                    const input = (
+                      <input
+                        id={which}
+                        required
+                        pattern=".*\S.*"
+                        className={field}
+                        ref={pickup ? m.pickupRef : m.destinationRef}
+                        placeholder="Street address, town or Eircode"
+                        value={pickup ? m.pickupAddress : m.destinationAddress}
+                        onKeyDown={(e) => {
+                          if (
+                            e.key === "Enter" &&
+                            document.querySelector(
+                              ".pac-container:not([style*='display: none']) .pac-item",
+                            )
+                          )
+                            e.preventDefault();
+                        }}
+                        onChange={(e) => {
+                          m.resetRoute();
+                          (pickup ? m.setPickupLL : m.setDestinationLL)(null);
+                          (pickup
+                            ? m.setPickupAddress
+                            : m.setDestinationAddress)(e.target.value);
+                        }}
+                      />
+                    );
+                    return (
+                      <div key={which}>
+                        <label htmlFor={which}>
+                          {pickup ? "Moving from" : "Moving to"}
+                        </label>
+                        {m.isLoaded &&
+                        window.google?.maps?.places?.Autocomplete ? (
+                          <Autocomplete
+                            onLoad={pickup ? m.setPickupAC : m.setDestinationAC}
+                            options={{
+                              fields: ["geometry", "formatted_address", "name"],
+                            }}
+                            onPlaceChanged={() => m.onPlaceChanged(which)}
+                          >
+                            {input}
+                          </Autocomplete>
+                        ) : (
+                          input
+                        )}
+                      </div>
+                    );
+                  })}
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="min-w-0">
+                      Preferred moving date
+                      <input
+                        type="date"
+                        required
+                        className={field}
+                        value={m.form.date}
+                        min={new Date().toLocaleDateString("sv-SE", {
+                          timeZone: "Europe/Dublin",
+                        })}
+                        onChange={(e) =>
+                          m.setForm({ ...m.form, date: e.target.value })
+                        }
+                      />
+                    </label>
+                    <div>
+                      Driving distance
+                      <div
+                        role="status"
+                        className="mt-2 rounded-xl bg-green-50 p-3 text-base font-normal"
+                      >
+                        {m.routeKm !== null
+                          ? m.routeKm + " km one way"
+                          : m.routePending
+                            ? "Calculating route…"
+                            : m.routeFailed
+                              ? "Route unavailable"
+                              : "Enter both addresses"}
+                      </div>
+                    </div>
+                  </div>
+                  {m.routeFailed && (
+                    <div className="rounded-xl bg-amber-50 p-4 font-normal">
+                      We couldn’t find a driving route. Check the addresses or
+                      leave the distance blank for our team to confirm.
+                      <button
+                        type="button"
+                        className="ml-2 font-bold underline"
+                        onClick={m.retryRoute}
+                      >
+                        Try again
+                      </button>
+                      <label className="mt-3 block font-bold">
+                        One-way distance (km, optional)
+                        <input
+                          type="number"
+                          step="any"
+                          min={0}
+                          max={10000}
+                          className={field}
+                          value={m.manualKm}
+                          onChange={(e) => m.setManualKm(e.target.value)}
+                        />
+                      </label>
+                    </div>
+                  )}
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {(["Pickup", "Delivery"] as const).map((label, i) => {
+                      const lift = i ? m.deliveryLift : m.pickupLift;
+                      const setLift = i ? m.setDeliveryLift : m.setPickupLift;
+                      const setFloors = i ? m.setFloorsDest : m.setFloorsOrigin;
                       return (
-                        <div key={item.id} className="rounded-2xl border p-4 shadow-sm transition hover:shadow-md">
-                          <div className="flex items-start justify-between gap-3">
-                            <div>
-                              <div className="font-medium">{item.name}</div>
-                              <div className="text-xs text-gray-500">
-                                {item.volumeM3} m³ each
-                                {item.surchargeEUR ? ` · +${eur(item.surchargeEUR)} handling` : ""}
-                              </div>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <button
-                                aria-label={`Decrease ${item.name}`}
-                                onClick={() => setQty(item.id, (qty || 0) - 1)}
-                                className="h-10 w-10 sm:h-8 sm:w-8 rounded-full border text-lg leading-none disabled:opacity-40"
-                                disabled={qty <= 0}
+                        <fieldset
+                          key={label}
+                          className="min-w-0 rounded-xl border border-stone-200 p-4"
+                        >
+                          <legend className="px-1">{label} access</legend>
+                          <div className="flex gap-2">
+                            {["Lift", "No lift"].map((choice) => (
+                              <label
+                                key={choice}
+                                className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border py-3 has-[:checked]:border-green-800 has-[:checked]:bg-green-50"
                               >
-                                −
+                                <input
+                                  className="accent-green-800"
+                                  type="radio"
+                                  name={label}
+                                  required
+                                  value={choice}
+                                  checked={lift === choice}
+                                  onChange={() => {
+                                    setLift(choice);
+                                    if (choice === "Lift") setFloors(0);
+                                  }}
+                                />
+                                {choice}
+                              </label>
+                            ))}
+                          </div>
+                          {lift === "No lift" && (
+                            <label className="mt-3 block">
+                              Floors by stairs
+                              <input
+                                className={field}
+                                type="number"
+                                min={0}
+                                max={20}
+                                value={i ? m.floorsDest : m.floorsOrigin}
+                                onChange={(e) =>
+                                  setFloors(
+                                    clamp(Number(e.target.value), 0, 20),
+                                  )
+                                }
+                              />
+                              <span className="font-normal">
+                                Use 0 for ground level.
+                              </span>
+                            </label>
+                          )}
+                        </fieldset>
+                      );
+                    })}
+                  </div>
+                  <div className="rounded-xl bg-[#f5f7f3] p-4">
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={m.longCarry}
+                          onChange={(e) => m.setLongCarry(e.target.checked)}
+                        />{" "}
+                        Long carry
+                      </label>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={m.parkingIssues}
+                          onChange={(e) => m.setParkingIssues(e.target.checked)}
+                        />{" "}
+                        Parking restrictions
+                      </label>
+                    </div>
+                  </div>
+                </>
+              )}
+              {step === 0 && (
+                <>
+                  <div className="flex flex-wrap gap-2">
+                    {(["Studio", "1-bed", "2-bed"] as const).map((size) => (
+                      <button
+                        type="button"
+                        className="rounded-full border border-green-800/30 px-4 py-2 hover:bg-green-50"
+                        key={size}
+                        onClick={() => {
+                          if (
+                            m.totalItems &&
+                            !confirm(
+                              "Replace your current items with this preset?",
+                            )
+                          )
+                            return;
+                          m.applyPreset(size);
+                          m.setSearch("");
+                        }}
+                      >
+                        {size} preset
+                      </button>
+                    ))}
+                  </div>
+                  <div className="relative">
+                    <Search
+                      className="absolute left-4 top-4 text-stone-500"
+                      size={18}
+                    />
+                    <input
+                      aria-label="Search all items"
+                      placeholder="Search all rooms"
+                      type="search"
+                      className={field + " pl-11"}
+                      value={m.search}
+                      onChange={(e) => m.setSearch(e.target.value)}
+                    />
+                  </div>
+                  <fieldset>
+                    <legend className="mb-2 text-base">Browse by room</legend>
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                      {[...m.categories, "All items"].map((category) => {
+                        const Icon = Object.hasOwn(roomIcons, category)
+                          ? roomIcons[category]
+                          : Package;
+                        const active = !m.searchLower && category === room;
+                        const count =
+                          category === "All items"
+                            ? m.totalItems
+                            : selected.reduce(
+                                (sum, item) =>
+                                  item.category === category
+                                    ? sum + m.quantities[item.id]
+                                    : sum,
+                                0,
+                              );
+                        return (
+                          <button
+                            key={category}
+                            type="button"
+                            aria-pressed={active}
+                            aria-controls="quote-items"
+                            onClick={() => {
+                              m.setSearch("");
+                              setAllRooms(category === "All items");
+                              if (category !== "All items")
+                                m.setActiveCategory(category);
+                            }}
+                            className={`relative flex min-h-20 min-w-0 [overflow-wrap:anywhere] flex-col items-center justify-center gap-1 rounded-xl border p-2 text-center leading-tight focus-visible:outline-offset-2 focus-visible:outline-green-800 ${active ? "border-green-900 bg-green-900 text-white" : "border-stone-200 bg-stone-50 hover:border-green-700 hover:bg-green-50"}`}
+                          >
+                            <Icon aria-hidden size={22} strokeWidth={1.7} />
+                            {category === "Bedroom(s) & Office"
+                              ? "Bedrooms & Office"
+                              : category}
+                            {count > 0 && (
+                              <span className="absolute right-1 top-1 rounded-full bg-[#d5ef9e] px-1.5 py-0.5 text-xs text-green-950">
+                                {count}
+                                <span className="sr-only"> selected</span>
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+                  <h3 aria-live="polite">
+                    {m.searchLower
+                      ? "Search results"
+                      : room === "Bedroom(s) & Office"
+                        ? "Bedrooms & Office"
+                        : room}{" "}
+                    · {items.length}
+                  </h3>
+                  <div
+                    id="quote-items"
+                    key={m.searchLower || room}
+                    className="max-h-[28rem] divide-y overflow-y-auto rounded-xl border px-3"
+                  >
+                    {items.map((item) => {
+                      const qty = m.quantities[item.id] || 0;
+                      return (
+                        <div key={item.id} className="py-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <span>
+                              {item.name}
+                              <small className="block font-normal text-stone-600">
+                                {Number(item.volumeM3.toFixed(6))} m³ each
+                              </small>
+                            </span>
+                            <div className="flex items-center">
+                              <button
+                                type="button"
+                                disabled={!qty}
+                                className="rounded-full bg-green-50 p-3 disabled:opacity-30"
+                                aria-label={"Remove " + item.name}
+                                onClick={() => m.setQty(item.id, qty - 1)}
+                              >
+                                <Minus size={16} />
                               </button>
                               <input
+                                aria-label={item.name + " quantity"}
+                                className="w-10 text-center text-base"
                                 inputMode="numeric"
-                                pattern="[0-9]*"
-                                value={qty || 0}
-                                onChange={(e) => setQty(item.id, Number(e.target.value || 0))}
-                                className="h-10 sm:h-8 w-16 rounded-xl border px-2 text-center text-sm"
+                                value={qty || ""}
+                                placeholder="0"
+                                onChange={(e) =>
+                                  m.setQty(item.id, Number(e.target.value))
+                                }
                               />
                               <button
-                                aria-label={`Increase ${item.name}`}
-                                onClick={() => setQty(item.id, (qty || 0) + 1)}
-                                className="h-10 w-10 sm:h-8 sm:w-8 rounded-full border text-lg leading-none"
+                                type="button"
+                                className="rounded-full bg-green-100 p-3"
+                                aria-label={"Add " + item.name}
+                                onClick={() => m.setQty(item.id, qty + 1)}
                               >
-                                +
+                                <Plus size={16} />
                               </button>
                             </div>
                           </div>
-                          {!!qty && (
-                            <div className="mt-2 text-xs text-gray-600">
-                              {qty} × {item.volumeM3} m³ = {(item.volumeM3 * qty).toFixed(2)} m³
-                            </div>
+                          {qty > 0 && (
+                            <PackingControls
+                              item={item}
+                              qty={qty}
+                              sizes={m.sizes}
+                              setSizes={m.setSizes}
+                              setChoices={m.setChoices}
+                            />
                           )}
                         </div>
                       );
                     })}
+                    {!items.length && (
+                      <p className="py-4">
+                        No matches. Try a shorter search or mention the item in
+                        your notes.
+                      </p>
+                    )}
                   </div>
-
-                  {items.length === 0 && (
-                    <div className="rounded-2xl border p-4 text-sm text-gray-600">No items match your search.</div>
-                  )}
-                </div>
-              ))}
+                  <p className="font-normal">
+                    {m.totalItems} items selected ·{" "}
+                    {Number(m.totalVolume.toFixed(6))} m³
+                  </p>
+                </>
+              )}
+              {step === 2 && (
+                <>
+                  {(["name", "email", "phone"] as const).map((key, i) => (
+                    <label key={key} className="block">
+                      {["Full name", "Email address", "Phone number"][i]}
+                      <input
+                        required
+                        className={field}
+                        autoComplete={["name", "email", "tel"][i]}
+                        type={["text", "email", "tel"][i]}
+                        value={m.form[key]}
+                        onChange={(e) =>
+                          m.setForm({ ...m.form, [key]: e.target.value })
+                        }
+                      />
+                    </label>
+                  ))}
+                  <label className="block">
+                    Additional notes (optional)
+                    <textarea
+                      rows={3}
+                      className={field}
+                      placeholder="Extra items, packing requests or date flexibility"
+                      value={m.form.notes}
+                      onChange={(e) =>
+                        m.setForm({ ...m.form, notes: e.target.value })
+                      }
+                    />
+                  </label>
+                  <p className="font-normal text-stone-600">
+                    Sending this request won’t book your move.
+                  </p>
+                </>
+              )}
+            </fieldset>
+            {status === "error" && (step !== 0 || !m.totalItems) && (
+              <p role="alert" className="mt-4 text-red-800">
+                {m.priceChanged
+                  ? "Rates changed. Review the updated estimate and submit again."
+                  : step === 0
+                    ? "Add an item or choose a preset to continue."
+                    : "We couldn’t send your request. Please try again or call us."}
+              </p>
+            )}
+            <div className="mt-7 flex flex-wrap items-center justify-between gap-3">
+              {step > 0 && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  className="flex items-center gap-2 font-bold"
+                  onClick={() => go(step - 1)}
+                >
+                  <ArrowLeft size={17} />
+                  Back
+                </button>
+              )}
+              <button
+                type="submit"
+                disabled={
+                  busy ||
+                  !m.ready ||
+                  (step === 2 && (m.routePending || !m.pricingCalc))
+                }
+                className={action + " ml-auto"}
+              >
+                {busy
+                  ? "Sending…"
+                  : ["Enter route", "Contact details", "Request free quote"][
+                      step
+                    ]}
+                <ArrowRight size={18} />
+              </button>
             </div>
-          </section>
-
-          {/* RIGHT: Summary */}
-          <aside className="lg:col-span-1">
-            <div className="lg:sticky lg:top-4 space-y-4">
-              <div className="rounded-2xl border p-5 sm:p-6 shadow-sm">
-                <h3 className="mb-3 text-lg font-semibold">Your summary</h3>
-                <div className="grid grid-cols-2 gap-2 text-sm">
-                  <div className="text-gray-500">Items</div>
-                  <div className="text-right font-medium">{totalItems}</div>
-                  <div className="text-gray-500">Total volume</div>
-                  <div className="text-right font-medium">{totalVolume.toFixed(2)} m³</div>
-                  <div className="text-gray-500">Handling surcharges</div>
-                  <div className="text-right font-medium">{eur(totalSurcharge)}</div>
-                  <div className="text-gray-500">Distance</div>
-                  <div className="text-right font-medium">{distanceKm ? `${distanceKm.toFixed(1)} km` : "—"}</div>
-                </div>
-                <hr className="my-3" />
-                <div className="grid grid-cols-2 gap-2 text-sm">
-                  <div>Base fee</div>
-                  <div className="text-right">{eur(pricing.baseFeeEUR)}</div>
-                  <div>Volume @ {eur(pricing.ratePerM3EUR)}/m³</div>
-                  <div className="text-right">{eur(pricing.ratePerM3EUR * totalVolume)}</div>
-                  <div>Distance @ {eur(pricing.ratePerKmEUR)}/km</div>
-                  <div className="text-right">{eur(pricingCalc.distanceCost)}</div>
-                  <div>Access (stairs/parking)</div>
-                  <div className="text-right">{eur(accessCost)}</div>
-                  <div className="font-medium">Subtotal (min. {eur(pricing.minChargeEUR)})</div>
-                  <div className="text-right font-medium">{eur(pricingCalc.preMin)}</div>
-                  {pricing.includeVAT && (
-                    <>
-                      <div>VAT @ {(pricing.vatRate * 100).toFixed(0)}%</div>
-                      <div className="text-right">{eur(pricingCalc.vat)}</div>
-                    </>
-                  )}
-                </div>
-                <div className="mt-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                  <div className="text-sm text-gray-500">Estimated total</div>
-                  <div className="text-2xl font-bold text-[#1B5E20]">{eur(pricingCalc.grand)}</div>
-                </div>
+          </form>
+          <aside className="min-w-0 space-y-5 lg:sticky lg:top-28">
+            <section className="overflow-hidden rounded-3xl bg-[#123e30] p-6 text-white sm:p-8">
+              <div className="mb-6 flex items-center justify-between">
+                <h2 className="text-2xl font-bold">Your move</h2>
+                <Truck size={36} strokeWidth={1.5} className="text-[#d5ef9e]" />
               </div>
-
-              <div className="rounded-2xl border p-5 sm:p-6 shadow-sm">
-                <h3 className="mb-3 text-lg font-semibold">Pricing settings</h3>
-                <div className="space-y-3 text-sm">
-                  <LabeledNumber
-                    label="Base fee (€)"
-                    value={pricing.baseFeeEUR}
-                    onChange={(v) => setPricing((p) => ({ ...p, baseFeeEUR: v }))}
-                  />
-                  <LabeledNumber
-                    label="Rate per m³ (€)"
-                    value={pricing.ratePerM3EUR}
-                    onChange={(v) => setPricing((p) => ({ ...p, ratePerM3EUR: v }))}
-                  />
-                  <LabeledNumber
-                    label="Rate per km (€)"
-                    value={pricing.ratePerKmEUR}
-                    onChange={(v) => setPricing((p) => ({ ...p, ratePerKmEUR: v }))}
-                  />
-                  <LabeledNumber
-                    label="Minimum charge (€)"
-                    value={pricing.minChargeEUR}
-                    onChange={(v) => setPricing((p) => ({ ...p, minChargeEUR: v }))}
-                  />
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <LabeledNumber
-                      label="Stairs per floor (€)"
-                      value={pricing.stairsPerFloorEUR}
-                      onChange={(v) => setPricing((p) => ({ ...p, stairsPerFloorEUR: v }))}
+              <div className="relative space-y-5 before:absolute before:left-[9px] before:top-5 before:h-[calc(100%-2.5rem)] before:border-l before:border-dashed before:border-white/50">
+                {[m.pickupAddress, m.destinationAddress].map((address, i) => (
+                  <div key={i} className="flex items-start gap-4">
+                    <MapPin
+                      className="z-10 shrink-0 bg-[#123e30] text-[#d5ef9e]"
+                      size={20}
                     />
-                    <LabeledNumber
-                      label="Long carry (€)"
-                      value={pricing.longCarryEUR}
-                      onChange={(v) => setPricing((p) => ({ ...p, longCarryEUR: v }))}
-                    />
-                    <LabeledNumber
-                      label="Parking restr. (€)"
-                      value={pricing.parkingRestrictionEUR}
-                      onChange={(v) => setPricing((p) => ({ ...p, parkingRestrictionEUR: v }))}
-                    />
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold uppercase tracking-widest text-green-100/80">
+                        {i ? "To" : "From"}
+                      </p>
+                      <p className="mt-1 break-words">
+                        {address || (i ? "Delivery address" : "Pickup address")}
+                      </p>
+                      <p className="text-sm text-green-100">
+                        {i ? m.deliveryLift : m.pickupLift}
+                      </p>
+                    </div>
                   </div>
-
-                  <div className="flex items-center justify-between">
-                    <label className="text-sm">Include VAT</label>
-                    <input
-                      type="checkbox"
-                      checked={pricing.includeVAT}
-                      onChange={(e) => setPricing((p) => ({ ...p, includeVAT: e.target.checked }))}
-                      className="h-4 w-4"
+                ))}
+              </div>
+              <div className="my-6 space-y-4 border-y border-white/20 py-5">
+                <p className="flex items-center gap-4">
+                  <CalendarDays size={20} className="text-[#d5ef9e]" />
+                  {m.form.date
+                    ? new Date(m.form.date + "T12:00").toLocaleDateString(
+                        "en-IE",
+                        { dateStyle: "long" },
+                      )
+                    : "Date to be chosen"}
+                </p>
+                <p className="flex items-center gap-4">
+                  <Package size={20} className="text-[#d5ef9e]" />
+                  {m.totalItems} items · {Number(m.totalVolume.toFixed(6))} m³
+                </p>
+                {!!selected.length && (
+                  <details>
+                    <summary className="cursor-pointer text-sm underline underline-offset-4">
+                      Review selected items
+                    </summary>
+                    <ul className="mt-3 max-h-44 overflow-auto text-sm print:max-h-none">
+                      {selected.map((item) => (
+                        <li className="py-1" key={item.id}>
+                          {m.quantities[item.id]} × {item.description}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+              </div>
+              <div aria-live="polite">
+                {m.totalItems && !m.pricingCalc ? (
+                  m.priceError ? (
+                    <button
+                      type="button"
+                      onClick={m.retryPrice}
+                      className="underline"
+                    >
+                      Estimate unavailable. Try again
+                    </button>
+                  ) : (
+                    <p>Updating estimate…</p>
+                  )
+                ) : m.pricingCalc ? (
+                  <>
+                    <p className="text-sm">
+                      {m.distanceKm === null
+                        ? "Estimate before travel"
+                        : "Estimated range including VAT"}
+                    </p>
+                    <p className="mt-1 text-2xl font-black text-[#d5ef9e]">
+                      {priceRange(m.pricingCalc)}
+                    </p>
+                    <PlanDetails
+                      pricing={m.pricing}
+                      plan={m.pricingCalc}
+                      date={m.form.date}
                     />
-                  </div>
-                  <LabeledNumber
-                    label="VAT rate (%)"
-                    value={pricing.vatRate * 100}
-                    onChange={(v) => setPricing((p) => ({ ...p, vatRate: clamp(v, 0, 100) / 100 }))}
-                  />
-                </div>
+                    <p className="mt-2 text-sm text-green-100">
+                      {m.distanceKm === null
+                        ? m.routePending
+                          ? "Calculating driving distance…"
+                          : "Travel excluded until the distance is known."
+                        : m.distanceKm + " km one way"}
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-green-100">
+                    Add items to see an estimated price.
+                  </p>
+                )}
               </div>
-
-              <div className="rounded-2xl border p-5 sm:p-6 shadow-sm">
-                <h3 className="mb-3 text-lg font-semibold">Export</h3>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <button
-                    onClick={() => window.print()}
-                    className="rounded-2xl border px-4 py-2 text-sm hover:bg-[#f0f8f2]"
-                  >
-                    Print / Save PDF
-                  </button>
-                  <button
-                    onClick={shareLink}
-                    className="rounded-2xl bg-[#1B5E20] px-4 py-2 text-sm font-medium text-white hover:bg-[#155d28]"
-                  >
-                    Copy link
-                  </button>
-                  <button
-                    onClick={clearAll}
-                    className="rounded-2xl border px-4 py-2 text-sm hover:bg-[#f0f8f2]"
-                  >
-                    Clear items
-                  </button>
-                </div>
+              {m.pricingCalc && (
+                <details className="mt-4 text-sm">
+                  <summary className="cursor-pointer underline underline-offset-4">
+                    How we calculated the estimate
+                  </summary>
+                  <dl className="mt-3 space-y-2">
+                    {Object.entries({
+                      "Base fee": m.pricing.baseFeeEUR,
+                      Volume: m.pricingCalc.volumeCost,
+                      Handling: m.totalSurcharge,
+                      Access: m.accessCost,
+                      Travel:
+                        m.distanceKm === null
+                          ? null
+                          : m.pricingCalc.distanceCost,
+                      "Service minimum adjustment":
+                        m.pricingCalc.minimumAdjustment,
+                      "Weekend premium": m.pricingCalc.weekendCost,
+                      VAT: m.pricingCalc.vat,
+                      "Calculated amount": m.pricingCalc.grand,
+                    }).map(([label, value]) => (
+                      <div key={label} className="flex justify-between">
+                        <dt>{label}</dt>
+                        <dd>{value === null ? "Pending" : eur(value)}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </details>
+              )}
+            </section>
+            <a
+              className="flex items-center justify-center gap-3 text-sm font-bold hover:underline"
+              href="tel:+353899703503"
+            >
+              <Phone size={17} /> Need help? Call 089 970 3503
+            </a>
+            {!!m.totalItems && (
+              <div className="flex justify-center gap-5 text-sm underline print:hidden">
+                <button onClick={m.shareLink}>Share inventory</button>
+                <button onClick={() => window.print()}>Print</button>
+                <button
+                  disabled={busy}
+                  onClick={() => {
+                    if (confirm("Clear all selected items?")) {
+                      m.clearAll();
+                      if (step > 0) go(0);
+                    }
+                  }}
+                >
+                  Clear items
+                </button>
               </div>
-            </div>
+            )}
           </aside>
         </div>
-
-        <footer className="mt-6 sm:mt-8 text-center text-xs text-gray-500">
-          © {new Date().getFullYear()} FloRemoval — This tool is for guidance only.
-        </footer>
       </div>
     </section>
   );
 }
 
-function LabeledNumber({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: number;
-  onChange: (v: number) => void;
-}) {
-  return (
-    <label className="flex items-center justify-between gap-3">
-      <span className="text-sm">{label}</span>
-      <input
-        type="number"
-        step={1}
-        value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
-        className="w-32 rounded-lg border px-3 py-2 text-right text-sm focus:outline-none focus:ring-2 focus:ring-[#1B5E20]"
-      />
-    </label>
-  );
-}
-
-function LabeledNumberSm({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: number;
-  onChange: (v: number) => void;
-}) {
-  return (
-    <label className="flex items-center justify-between gap-3 px-3 py-3 border rounded-lg">
-      <span className="text-sm">{label}</span>
-      <input
-        type="number"
-        step={1}
-        min={0}
-        max={20}
-        value={value}
-        onChange={(e) => onChange(clamp(Number(e.target.value), 0, 20))}
-        className="w-24 rounded-lg border px-3 py-2 text-right text-sm focus:outline-none focus:ring-2 focus:ring-[#1B5E20]"
-      />
-    </label>
-  );
-}
+function Intro(){return (<> <h1 className="text-3xl font-black tracking-tight sm:text-5xl">
+          Get a free moving quote
+        </h1>
+        <p className="mb-7 mt-3 text-stone-600">
+          Tell us about your move. We’ll review the details and confirm your
+          price. We save estimate details for service planning, without your contact details or addresses.
+        </p> </>)}

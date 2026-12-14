@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import Script from "next/script";
 
 import "./globals.css";
+import PublicOnly from "@/components/PublicOnly";
 import Header from "@/components/header/page";
 import CookieConsentBanner from "@/components/footer/cookieConsentBanner";
 import Footer from "@/components/footer/page";
@@ -16,30 +17,14 @@ const geistSans = Geist({
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
+  preload: false,
   subsets: ["latin"],
 });
 
 export const metadata: Metadata = {
-  title: "Floremoval Ireland | Professional Moving Services in Ireland",
-  description:
-    "Biggest moving and removing company in Ireland. Reliable, affordable moving services across Ireland.",
+  verification: { google: process.env.GOOGLE_SITE_VERIFICATION },
   metadataBase: new URL("https://www.floremoval.com"),
-
-  openGraph: {
-    title: "Floremoval | Professional Moving Services in Ireland",
-    description: "Reliable, affordable moving services across Ireland.",
-    url: "https://www.floremoval.com",
-    siteName: "Floremoval",
-    images: [
-      {
-        url: "/og-image.png",
-        width: 1200,
-        height: 630,
-        alt: "Floremoval Office and Team",
-      },
-    ],
-    type: "website",
-  },
+  title: "FloRemoval Ireland",
 };
 
 export default function RootLayout({
@@ -48,7 +33,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
+    <html lang="en-IE">
       <head>
         {/* Google Consent Mode v2 */}
         <Script id="consent-default" strategy="beforeInteractive">
@@ -65,17 +50,22 @@ export default function RootLayout({
             });
           `}
         </Script>
+      </head>
 
-        {/* Google Ads Global Tag */}
-        <Script
-          id="google-tag"
-          strategy="afterInteractive"
-          src={`https://www.googletagmanager.com/gtag/js?id=${GOOGLE_ADS_ID}`}
-        />
+      <body
+        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+      >
+        <PublicOnly>
+          {/* Google Ads Global Tag */}
+          <Script
+            id="google-tag"
+            strategy="afterInteractive"
+            src={`https://www.googletagmanager.com/gtag/js?id=${GOOGLE_ADS_ID}`}
+          />
 
-        {/* Initialize Google Tag */}
-        <Script id="google-tag-init" strategy="afterInteractive">
-          {`
+          {/* Initialize Google Tag */}
+          <Script id="google-tag-init" strategy="afterInteractive">
+            {`
             window.dataLayer = window.dataLayer || [];
 
             function gtag(){dataLayer.push(arguments);}
@@ -84,24 +74,17 @@ export default function RootLayout({
 
             gtag('config', '${GOOGLE_ADS_ID}');
           `}
-        </Script>
-      </head>
+          </Script>
+          <Header />
 
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
-      >
-        <Header />
+          <CookieConsentBanner />
+        </PublicOnly>
 
-        <CookieConsentBanner />
+        <main className="px-4 md:px-10">{children}</main>
 
-        <main
-          className="px-4 md:px-10"
-          style={{ paddingTop: "var(--header-h, 96px)" }}
-        >
-          {children}
-        </main>
-
-        <Footer />
+        <PublicOnly>
+          <Footer />
+        </PublicOnly>
       </body>
     </html>
   );

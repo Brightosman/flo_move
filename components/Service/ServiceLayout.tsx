@@ -1,4 +1,4 @@
-'use client';
+
 
 import React from 'react';
 import Image from 'next/image';
@@ -24,13 +24,14 @@ export default function ServiceLayout({
   const cleanPhone = contactPhone.replace(/[^0-9+]/g, '');
 
   return (
-    <main className="w-full">
+    <div className="w-full">
 
       {/* HERO SECTION */}
       <section className="relative w-full h-[60vh] min-h-[420px] flex items-center justify-center text-center">
         <Image
           src={heroImage}
           alt={heroAlt}
+          sizes="100vw"
           fill
           priority
           className="object-cover"
@@ -58,7 +59,7 @@ export default function ServiceLayout({
             </a>
 
             <Link
-              href="/contact"
+              href="/quote"
               className="bg-white text-[#1B5E20] hover:bg-gray-200 transition px-6 py-3 rounded-xl font-semibold text-lg"
             >
               Get Free Quote
@@ -93,6 +94,6 @@ export default function ServiceLayout({
         </div>
       </section>
 
-    </main>
+    </div>
   );
 }

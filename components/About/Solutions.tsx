@@ -96,35 +96,35 @@ const solutions: Solution[] = [
     description: 'Careful packing, secure transport, and timely delivery to make your home move smooth and stress-free.',
     imageSrc: '/images/solutions/Solutions-1.png',
     imageAlt: 'Residential moving truck in front of a house',
-    href: '/images/solutions/Solutions-1.png',
+    href: '/services/house-removals',
   },
   {
     title: 'Commercial Moves',
     description: 'Efficient office relocations with minimal downtime and expert handling of sensitive equipment.',
     imageSrc: '/images/solutions/Solutions-2.png',
     imageAlt: 'Office boxes and furniture being moved',
-    href: '/images/solutions/Solutions-1.png',
+    href: '/services/office-removals',
   },
   {
     title: 'Packing Services',
     description: 'Professional packing with high-quality materials to protect your valuables during transit.',
     imageSrc: '/images/solutions/Solutions-3.png',
     imageAlt: 'Close-up of hands packing fragile items',
-    href: '/images/solutions/Solutions-1.png',
+    href: '/services/packing-services',
   },
   {
     title: 'Storage Solutions',
     description: 'Safe and flexible storage options to suit short or long-term needs.',
     imageSrc: '/images/solutions/nasa-unsplash.jpg',
     imageAlt: 'Storage facility with neatly stacked boxes',
-    href: '/images/solutions/Solutions-1.png',
+    href: '/services/storage-solutions',
   },
   {
     title: 'International Moves',
     description: 'Comprehensive moving services across borders with customs assistance and global coordination.',
     imageSrc: '/images/solutions/Solutions-5.png',
     imageAlt: 'Cargo ship carrying containers',
-    href: '/images/solutions/Solutions-1.png',
+    href: '/contact',
   },
 ];
 
@@ -132,18 +132,18 @@ const Solutions: React.FC = () => {
   return (
     <section className="bg-white py-16 px-6 md:px-16">
       <div className="max-w-7xl mx-auto text-center mb-12">
-        <h2 className="text-4xl font-bold text-[#1B5E20] mb-4">Our Moving Solutions</h2>
+        <h2 className="text-4xl font-bold text-[#1B5E20] mb-4">Moving services</h2>
         <p className="text-lg text-[#555] max-w-2xl mx-auto">
-          Tailored services designed to meet every moving need — whether local, commercial, or international.
+          Choose a service to find out more or ask about your move.
         </p>
       </div>
 
-      <div className="grid gap-12 sm:grid-cols-2 md:grid-cols-3 max-w-7xl mx-auto">
+      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 max-w-7xl mx-auto">
         {solutions.map(({ title, description, imageSrc, imageAlt, href }) => (
           <Link
             key={title}
             href={href}
-            className="bg-[#f9f7f3] p-6 rounded-2xl shadow-md hover:shadow-lg transition cursor-default flex flex-col items-center"
+            className="bg-[#f9f7f3] p-6 rounded-2xl shadow-md hover:shadow-lg transition group flex flex-col items-center"
           >
             <div className="w-full h-48 relative mb-6 rounded-lg overflow-hidden">
               <Image
@@ -157,6 +157,9 @@ const Solutions: React.FC = () => {
             </div>
             <h3 className="text-2xl font-semibold text-[#1B5E20] mb-3 text-center">{title}</h3>
             <p className="text-[#555] text-center">{description}</p>
+            <span className="mt-auto pt-5 font-bold text-green-800 group-hover:underline">
+              {href === "/contact" ? "Ask about " + title.toLowerCase() : href === "/quote" ? "Request a packing quote" : "View service"} →
+            </span>
           </Link>
         ))}
       </div>

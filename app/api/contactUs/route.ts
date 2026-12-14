@@ -1,3 +1,4 @@
+import {readReplyTo} from "@/app/admin/store";
 import { Resend } from 'resend';
 import { CustomerConfirmationEmail } from '@/components/emails/CustomerConfirmationEmail';
 import { NextResponse } from 'next/server';
@@ -28,6 +29,7 @@ export async function POST(req: Request) {
     // Send confirmation email to the customer
     await resend.emails.send({
       from: 'FloRemoval Ireland <noreply@notifications.floremoval.com>',
+      replyTo: (await readReplyTo().catch(()=>process.env.FLO_REPLY_TO))||undefined,
       to: [email],
       subject: 'We Received Your Message',
       react: CustomerConfirmationEmail({ name }),

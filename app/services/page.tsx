@@ -1,5 +1,14 @@
+export { metadata } from "./metadata";
 import Link from "next/link";
-import { Home, Building, Package, Sofa, Truck, Warehouse, CheckCircle } from "lucide-react";
+import {
+  Home,
+  Building,
+  Package,
+  Sofa,
+  Truck,
+  Warehouse,
+  CheckCircle,
+} from "lucide-react";
 
 export default function ServicesPage() {
   const services = [
@@ -7,55 +16,75 @@ export default function ServicesPage() {
       title: "House Removals",
       href: "/services/house-removals",
       icon: <Home size={28} />,
-      description: "Stress-free home moving services anywhere in Ireland."
+      description: "Stress-free home moving services anywhere in Ireland.",
     },
     {
       title: "Office Removals",
       href: "/services/office-removals",
       icon: <Building size={28} />,
-      description: "Efficient business relocations with minimal downtime."
+      description: "Efficient business relocations with minimal downtime.",
     },
     {
       title: "Packing Services",
       href: "/services/packing-services",
       icon: <Package size={28} />,
-      description: "Professional packing to protect your valuables."
+      description: "Professional packing to protect your valuables.",
     },
     {
       title: "Furniture Removals",
       href: "/services/furniture-removals",
       icon: <Sofa size={28} />,
-      description: "Safe handling and transport of all furniture types."
+      description: "Safe handling and transport of all furniture types.",
     },
     {
       title: "Long Distance Removals",
       href: "/services/long-distance-removals",
       icon: <Truck size={28} />,
-      description: "Nationwide relocation specialists."
+      description: "Nationwide relocation specialists.",
     },
     {
       title: "Storage Solutions",
       href: "/services/storage-solutions",
       icon: <Warehouse size={28} />,
-      description: "Secure short & long-term storage options."
+      description: "Secure short & long-term storage options.",
     },
     {
       title: "Removals in Dublin",
       href: "/services/dublin-removals",
       icon: <Truck size={28} />,
-      description: "Trusted movers serving Dublin & surrounding areas."
+      description: "Trusted movers serving Dublin & surrounding areas.",
+    },
+    {
+      title: "Removals in Galway",
+      href: "/services/galway-removals",
+      icon: <Truck size={28} />,
+      description:
+        "Plan a city apartment move or a collection in County Galway.",
+    },
+    {
+      title: "Removals in Limerick",
+      href: "/services/limerick-removals",
+      icon: <Truck size={28} />,
+      description:
+        "Organise a house move or a phased office relocation in Limerick.",
+    },
+    {
+      title: "Removals in Waterford",
+      href: "/services/waterford-removals",
+      icon: <Truck size={28} />,
+      description:
+        "Arrange furniture transport between Waterford city and coastal towns.",
     },
     {
       title: "Removals in Cork",
       href: "/services/cork-removals",
       icon: <Truck size={28} />,
-      description: "Reliable removals across Cork city & county."
-    }
+      description: "Reliable removals across Cork city & county.",
+    },
   ];
 
   return (
     <section className="bg-[#f9f7f3] min-h-screen">
-
       {/* HERO */}
       <div className="py-20 px-6 md:px-20 text-center bg-white">
         <h1 className="text-4xl md:text-5xl font-bold text-[#1B5E20] mb-6">
@@ -63,8 +92,8 @@ export default function ServicesPage() {
         </h1>
         <p className="text-lg text-[#555] max-w-3xl mx-auto mb-8">
           Fully insured. Reliable. On time. FloRemoval delivers stress-free
-          house and office relocations with transparent pricing and
-          outstanding customer care.
+          house and office relocations with transparent pricing and outstanding
+          customer care.
         </p>
 
         <a
@@ -84,15 +113,11 @@ export default function ServicesPage() {
               href={service.href}
               className="bg-white rounded-2xl shadow-md p-6 hover:shadow-xl transition border hover:-translate-y-1"
             >
-              <div className="mb-4 text-[#1B5E20]">
-                {service.icon}
-              </div>
+              <div className="mb-4 text-[#1B5E20]">{service.icon}</div>
               <h3 className="font-semibold text-lg text-[#1B5E20] mb-2">
                 {service.title}
               </h3>
-              <p className="text-sm text-[#666]">
-                {service.description}
-              </p>
+              <p className="text-sm text-[#666]">{service.description}</p>
             </Link>
           ))}
         </div>
@@ -105,13 +130,12 @@ export default function ServicesPage() {
             Choose Your Moving Plan
           </h2>
           <p className="text-lg text-[#555] max-w-3xl mx-auto">
-            Flexible packages designed to suit every move and every budget.
-            From simple relocations to full luxury moving experiences.
+            Flexible packages designed to suit every move and every budget. From
+            simple relocations to full luxury moving experiences.
           </p>
         </div>
 
         <div className="grid md:grid-cols-2 lg:grid-cols-5 gap-8 max-w-7xl mx-auto">
-
           {[
             {
               name: "Economy",
@@ -120,8 +144,8 @@ export default function ServicesPage() {
                 "Loading & Transport",
                 "Basic Protection",
                 "Local Moves",
-                "Fully Insured"
-              ]
+                "Fully Insured",
+              ],
             },
             {
               name: "Standard",
@@ -130,8 +154,8 @@ export default function ServicesPage() {
                 "Furniture Disassembly",
                 "Protective Wrapping",
                 "Medium Homes",
-                "Nationwide Moves"
-              ]
+                "Nationwide Moves",
+              ],
             },
             {
               name: "Comfort",
@@ -141,8 +165,8 @@ export default function ServicesPage() {
                 "Full Packing Service",
                 "Assembly Included",
                 "Fragile Handling",
-                "Long Distance Moves"
-              ]
+                "Long Distance Moves",
+              ],
             },
             {
               name: "Total Comfort",
@@ -151,8 +175,8 @@ export default function ServicesPage() {
                 "Packing & Unpacking",
                 "White Glove Service",
                 "Storage Coordination",
-                "Priority Booking"
-              ]
+                "Priority Booking",
+              ],
             },
             {
               name: "Executive",
@@ -161,9 +185,9 @@ export default function ServicesPage() {
                 "Luxury Packing",
                 "High-Value Handling",
                 "VIP Priority",
-                "Full Relocation Support"
-              ]
-            }
+                "Full Relocation Support",
+              ],
+            },
           ].map((plan, i) => (
             <div
               key={i}
@@ -222,7 +246,6 @@ export default function ServicesPage() {
           Call 089 970 3503 Now
         </a>
       </section>
-
     </section>
   );
 }
