@@ -1,21 +1,21 @@
 "use client";
 
-import { Autocomplete } from "@react-google-maps/api";
+import AddressInput from "./AddressInput";
 import PackingControls from "./PackingControls";
 import PlanDetails from "./PlanDetails";
 import { priceRange } from "./calculation";
-import { useMove, eur, clamp } from "./useMove";
+import { PRESETS, type Preset, useMove, eur, clamp } from "./useMove";
 
 export default function EstimatorPage() {
   const {
     ready,catalogueError,removedItems,categories,pricing,activeCategory, setActiveCategory, search, setSearch, quantities, sizes, setSizes, setChoices,
-    form, setForm, pickupRef, destinationRef, setPickupAC, setDestinationAC,
-    pickupAddress, destinationAddress, setPickupAddress, setDestinationAddress,
-    setPickupLL, setDestinationLL, manualKm, setManualKm, routeKm, distanceKm,
+    form, setForm, changeAddress,
+    pickupAddress, destinationAddress,
+    manualKm, setManualKm, routeKm, distanceKm, routeError, retryRoute, mapsUrl,
     floorsOrigin, setFloorsOrigin, floorsDest, setFloorsDest, longCarry, setLongCarry,
     parkingIssues, setParkingIssues, isLoaded, searchLower, itemsByCategory,
-    totalVolume, totalSurcharge, totalItems, resetRoute, accessCost, pricingCalc, priceError, retryPrice, routePending,
-    setQty, clearAll, shareLink, onPlaceChanged, applyPreset, sendRequest
+    totalVolume, totalSurcharge, totalItems, accessCost, pricingCalc, priceError, retryPrice, routePending,
+    setQty, clearAll, shareLink, applyPreset, sendRequest
   } = useMove();
 
   if(!ready)return <section className="bg-[#f9f7f3] min-h-screen py-6 sm:py-10 px-4 sm:px-6 md:px-10"><div className="max-w-6xl mx-auto bg-white shadow-lg rounded-2xl p-4 sm:p-6 md:p-8"><Intro/><p className="p-12 text-center" role="status">{catalogueError?"Catalogue unavailable. Please reload or call 089 970 3503.":"Loading items…"}</p></div></section>;
@@ -41,28 +41,16 @@ export default function EstimatorPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
             {(["pickup", "destination"] as const).map(which => {
               const pickup = which === "pickup";
-              const input = (
-                <input
-                  key={which}
-                  required
-                  ref={pickup ? pickupRef : destinationRef}
-                  placeholder={pickup ? "Pickup address" : "Destination address"}
+              return (
+                <AddressInput key={which}
+                  id={which}
+                  ready={isLoaded}
                   className="w-full px-4 py-3 border rounded-lg"
+                  placeholder={pickup ? "Pickup address" : "Destination address"}
                   value={pickup ? pickupAddress : destinationAddress}
-                  onChange={event => {
-                    resetRoute();
-                    (pickup ? setPickupLL : setDestinationLL)(null);
-                    (pickup ? setPickupAddress : setDestinationAddress)(event.target.value);
-                  }}
+                  onAddress={(address, location) => changeAddress(which, address, location)}
                 />
               );
-              return isLoaded && window.google?.maps?.places?.Autocomplete ? (
-                <Autocomplete key={which} onLoad={pickup ? setPickupAC : setDestinationAC}
-                  options={{ fields: ["geometry", "formatted_address", "name"] }}
-                  onPlaceChanged={() => onPlaceChanged(which)}>
-                  {input}
-                </Autocomplete>
-              ) : input;
             })}
           </div>
           <div className="rounded-xl bg-green-50 p-4 text-sm text-green-950">
@@ -75,7 +63,9 @@ export default function EstimatorPage() {
             </label>
             <p className="mt-2">{manualKm ? "Using your distance. Clear it to use the map route."
               : routeKm !== null ? "Calculated from the selected addresses."
-              : "Select both address suggestions or enter road kilometres above. Without a distance, travel is excluded."}</p>
+              : routePending ? "Calculating driving distance…"
+: routeError ? <>{routeError} Enter the one-way distance above or leave it blank to exclude travel. <a className="font-bold underline" target="_blank" rel="noopener noreferrer" href={mapsUrl}>Check Google Maps</a>{" "}<button type="button" className="font-bold underline" onClick={retryRoute}>Try again</button></>
+: "Enter both addresses to calculate the driving distance."}</p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
@@ -115,15 +105,13 @@ export default function EstimatorPage() {
             />
             <select
               className="px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1B5E20]"
-              onChange={(e) => { applyPreset(e.target.value as "Studio" | "1-bed" | "2-bed"); e.target.value = ""; }}
+              onChange={(e) => { applyPreset(e.target.value as Preset); e.target.value = ""; }}
               defaultValue=""
             >
               <option value="" disabled>
                 Load preset (replaces items)
               </option>
-              <option value="Studio">Studio</option>
-              <option value="1-bed">1 bed</option>
-              <option value="2-bed">2 bed</option>
+              {PRESETS.map(size => <option key={size} value={size}>{size.replace("-", " ")}</option>)}
             </select>
             <textarea
               placeholder="Any additional notes or requests?"

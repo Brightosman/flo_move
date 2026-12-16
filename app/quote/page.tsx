@@ -2,7 +2,7 @@
 
 import PackingControls from "../estimator/PackingControls";
 import { useRef, useState } from "react";
-import { Autocomplete } from "@react-google-maps/api";
+import AddressInput from "../estimator/AddressInput";
 import {
   ArrowLeft,
   ArrowRight,
@@ -24,7 +24,7 @@ import {
 } from "lucide-react";
 import PlanDetails from "../estimator/PlanDetails";
 import { priceRange } from "../estimator/calculation";
-import { clamp, eur, useMove } from "../estimator/useMove";
+import { PRESETS, clamp, eur, useMove } from "../estimator/useMove";
 
 const roomIcons: Record<string, typeof Sofa> = {
   "Living & Dining Room": Sofa,
@@ -86,11 +86,16 @@ export default function QuotePage() {
 
   if (!m.ready)
     return (
-      <section className="-mx-4 min-h-screen bg-[#f7f6f0] px-4 py-8 text-[#153e2c] md:-mx-10 md:px-10 md:py-12"><div className="mx-auto max-w-6xl"><Intro/><p className="p-12 text-center" role="status">
-        {m.catalogueError
-          ? "Catalogue unavailable. Please reload or call 089 970 3503."
-          : "Loading items…"}
-      </p></div></section>
+      <section className="-mx-4 min-h-screen bg-[#f7f6f0] px-4 py-8 text-[#153e2c] md:-mx-10 md:px-10 md:py-12">
+        <div className="mx-auto max-w-6xl">
+          <Intro />
+          <p className="p-12 text-center" role="status">
+            {m.catalogueError
+              ? "Catalogue unavailable. Please reload or call 089 970 3503."
+              : "Loading items…"}
+          </p>
+        </div>
+      </section>
     );
   if (status === "sent")
     return (
@@ -112,7 +117,7 @@ export default function QuotePage() {
   return (
     <section className="-mx-4 bg-[#f7f6f0] px-4 py-8 text-[#153e2c] md:-mx-10 md:px-10 md:py-12">
       <div className="mx-auto max-w-6xl">
-        <Intro/>
+        <Intro />
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.8fr)_minmax(320px,1fr)]">
           <form
             onSubmit={submit}
@@ -162,52 +167,19 @@ export default function QuotePage() {
                 <>
                   {(["pickup", "destination"] as const).map((which) => {
                     const pickup = which === "pickup";
-                    const input = (
-                      <input
-                        id={which}
-                        required
-                        pattern=".*\S.*"
-                        className={field}
-                        ref={pickup ? m.pickupRef : m.destinationRef}
-                        placeholder="Street address, town or Eircode"
-                        value={pickup ? m.pickupAddress : m.destinationAddress}
-                        onKeyDown={(e) => {
-                          if (
-                            e.key === "Enter" &&
-                            document.querySelector(
-                              ".pac-container:not([style*='display: none']) .pac-item",
-                            )
-                          )
-                            e.preventDefault();
-                        }}
-                        onChange={(e) => {
-                          m.resetRoute();
-                          (pickup ? m.setPickupLL : m.setDestinationLL)(null);
-                          (pickup
-                            ? m.setPickupAddress
-                            : m.setDestinationAddress)(e.target.value);
-                        }}
-                      />
-                    );
                     return (
                       <div key={which}>
                         <label htmlFor={which}>
                           {pickup ? "Moving from" : "Moving to"}
                         </label>
-                        {m.isLoaded &&
-                        window.google?.maps?.places?.Autocomplete ? (
-                          <Autocomplete
-                            onLoad={pickup ? m.setPickupAC : m.setDestinationAC}
-                            options={{
-                              fields: ["geometry", "formatted_address", "name"],
-                            }}
-                            onPlaceChanged={() => m.onPlaceChanged(which)}
-                          >
-                            {input}
-                          </Autocomplete>
-                        ) : (
-                          input
-                        )}
+                        <AddressInput
+                        id={which}
+                        ready={m.isLoaded}
+                        className={field}
+                        placeholder="Street address, town or Eircode"
+                        value={pickup ? m.pickupAddress : m.destinationAddress}
+                        onAddress={(address, location) => m.changeAddress(which, address, location)}
+                      />
                       </div>
                     );
                   })}
@@ -233,8 +205,8 @@ export default function QuotePage() {
                         role="status"
                         className="mt-2 rounded-xl bg-green-50 p-3 text-base font-normal"
                       >
-                        {m.routeKm !== null
-                          ? m.routeKm + " km one way"
+                        {m.distanceKm !== null
+                          ? m.distanceKm + " km one way"
                           : m.routePending
                             ? "Calculating route…"
                             : m.routeFailed
@@ -245,8 +217,22 @@ export default function QuotePage() {
                   </div>
                   {m.routeFailed && (
                     <div className="rounded-xl bg-amber-50 p-4 font-normal">
-                      We couldn’t find a driving route. Check the addresses or
-                      leave the distance blank for our team to confirm.
+                      {m.manualKm ? (
+                        "Using your entered distance."
+                      ) : (
+                        <>
+                          {m.routeError} Enter the one-way distance or leave it
+                          blank for us to confirm.
+                        </>
+                      )}
+                      <a
+                        href={m.mapsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="ml-2 font-bold underline"
+                      >
+                        Check Google Maps
+                      </a>
                       <button
                         type="button"
                         className="ml-2 font-bold underline"
@@ -350,7 +336,7 @@ export default function QuotePage() {
               {step === 0 && (
                 <>
                   <div className="flex flex-wrap gap-2">
-                    {(["Studio", "1-bed", "2-bed"] as const).map((size) => (
+                    {PRESETS.map((size) => (
                       <button
                         type="button"
                         className="rounded-full border border-green-800/30 px-4 py-2 hover:bg-green-50"
@@ -743,10 +729,17 @@ export default function QuotePage() {
   );
 }
 
-function Intro(){return (<> <h1 className="text-3xl font-black tracking-tight sm:text-5xl">
-          Get a free moving quote
-        </h1>
-        <p className="mb-7 mt-3 text-stone-600">
-          Tell us about your move. We’ll review the details and confirm your
-          price.
-        </p> </>)}
+function Intro() {
+  return (
+    <>
+      {" "}
+      <h1 className="text-3xl font-black tracking-tight sm:text-5xl">
+        Get a free moving quote
+      </h1>
+      <p className="mb-7 mt-3 text-stone-600">
+        Tell us about your move. We’ll review the details and confirm your
+        price.
+      </p>{" "}
+    </>
+  );
+}

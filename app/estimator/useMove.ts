@@ -11,6 +11,7 @@ import {
   type Choices,
 } from "./calculation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { drivingRoute } from "./drivingRoute";
 import { useJsApiLoader } from "@react-google-maps/api";
 
 import { catalogueItems, type PublicRates } from "./rates";
@@ -29,6 +30,8 @@ export function clamp(n: number, min = 0, max = 999) {
   if (!Number.isFinite(n)) return min;
   return Math.min(max, Math.max(min, Math.round(n)));
 }
+export const PRESETS = ["Studio", "1-bed", "2-bed", "3-bed"] as const;
+export type Preset = (typeof PRESETS)[number];
 const LS_KEY = "floremoval_estimator_v3";
 
 // Google Maps loader
@@ -107,10 +110,6 @@ export function useMove() {
   });
 
   // Address + Maps
-  const pickupRef = useRef<HTMLInputElement>(null);
-  const destinationRef = useRef<HTMLInputElement>(null);
-  const [pickupAC, setPickupAC] = useState<any>(null);
-  const [destinationAC, setDestinationAC] = useState<any>(null);
   const [pickupAddress, setPickupAddress] = useState("");
   const [destinationAddress, setDestinationAddress] = useState("");
   const [pickupLL, setPickupLL] = useState<{ lat: number; lng: number } | null>(
@@ -136,7 +135,8 @@ export function useMove() {
 
   const [pickupLift, setPickupLift] = useState("");
   const [deliveryLift, setDeliveryLift] = useState("");
-  const [routeFailed, setRouteFailed] = useState(false);
+  const [routeError, setRouteError] = useState("");
+  const routeFailed = !!routeError;
   const [retry, setRetry] = useState(0);
   const { isLoaded, loadError } = useJsApiLoader({
     googleMapsApiKey:
@@ -256,45 +256,59 @@ export function useMove() {
 
   function resetRoute() {
     setManualKm("");
-    setRouteFailed(false);
+    setRouteError("");
     setRouteKm(null);
     setDriveDurationMin(0);
   }
 
   const hasRoute = !!(pickupAddress.trim() && destinationAddress.trim());
-  const routePending = hasRoute && routeKm === null && !routeFailed;
+  const routePending = hasRoute && distanceKm === null && !routeFailed;
+  const mapsUrl =
+    "https://www.google.com/maps/dir/?" +
+    new URLSearchParams({
+      api: "1",
+      origin: pickupAddress.trim(),
+      destination: destinationAddress.trim(),
+      travelmode: "driving",
+    });
 
   useEffect(() => {
     if (!hasRoute) return;
     let active = true;
     const timeout = window.setTimeout(() => {
       active = false;
-      setRouteFailed(true);
+      setRouteError("The route lookup timed out.");
     }, 12000);
 
-    // Distance Matrix accepts both place coordinates and typed addresses.
     const timer = window.setTimeout(
       async () => {
         if (!isLoaded && !loadError) return;
+        const missing =
+          "No driving route found. Check both addresses or try the Eircodes.";
         try {
           if (loadError) throw loadError;
-          const service = new google.maps.DistanceMatrixService();
-          const result = await service.getDistanceMatrix({
-            origins: [pickupLL ?? pickupAddress.trim()],
-            destinations: [destinationLL ?? destinationAddress.trim()],
-            travelMode: google.maps.TravelMode.DRIVING,
-            region: "ie",
-          });
-          const leg = result.rows[0]?.elements[0];
+          const route = await drivingRoute(
+            pickupLL ?? pickupAddress.trim(),
+            destinationLL ?? destinationAddress.trim(),
+          );
           if (!active) return;
-          if (leg?.status !== "OK" || !Number.isFinite(leg.distance?.value)) {
-            throw new Error("No road route");
+          if (!route) {
+            setRouteError(missing);
+            return;
           }
-          setRouteKm(leg.distance.value / 1000);
-          setDriveDurationMin((leg.duration?.value ?? 0) / 60);
-          setRouteFailed(false);
-        } catch {
-          if (active) setRouteFailed(true);
+          setRouteKm(route.km);
+          setDriveDurationMin(route.minutes);
+          setRouteError("");
+        } catch (error) {
+          if (!active) return;
+          const code = String((error as { code?: string })?.code ?? "");
+          setRouteError(
+            ["NOT_FOUND", "ZERO_RESULTS"].includes(code)
+              ? missing
+              : "Automatic driving distance is unavailable.",
+          );
+          if (process.env.NODE_ENV === "development")
+            console.warn("Google Routes lookup failed", code || "Unavailable");
         } finally {
           window.clearTimeout(timeout);
         }
@@ -459,22 +473,15 @@ export function useMove() {
       .catch(() => window.prompt("Copy your inventory link", url));
   }
 
-  function onPlaceChanged(which: "pickup" | "destination") {
+  function changeAddress(which: "pickup" | "destination", address: string, location: google.maps.LatLngLiteral | null) {
     const pickup = which === "pickup";
-    const place = (pickup ? pickupAC : destinationAC)?.getPlace();
-    const loc = place?.geometry?.location;
-    const field = pickup ? pickupRef : destinationRef;
     resetRoute();
-    (pickup ? setPickupAddress : setDestinationAddress)(
-      place?.formatted_address || field.current?.value || "",
-    );
-    (pickup ? setPickupLL : setDestinationLL)(
-      loc ? { lat: loc.lat(), lng: loc.lng() } : null,
-    );
+    (pickup ? setPickupAddress : setDestinationAddress)(address);
+    (pickup ? setPickupLL : setDestinationLL)(location);
   }
 
   // Apply preset quantities
-  function applyPreset(preset: "Studio" | "1-bed" | "2-bed") {
+  function applyPreset(preset: Preset) {
     const q: Record<string, number> = {};
     const add = (id: string, n: number) => {
       if (Object.hasOwn(rates.catalogue, id)) q[id] = (q[id] || 0) + n;
@@ -507,7 +514,7 @@ export function useMove() {
       add("box_medium", 25);
       add("box_large", 10);
     }
-    if (preset === "2-bed") {
+    if (preset === "2-bed" || preset === "3-bed") {
       add("sofa_3", 1);
       add("armchair", 2);
       add("coffee_table", 1);
@@ -523,6 +530,15 @@ export function useMove() {
       add("wardrobe_2dr", 2);
       add("box_medium", 40);
       add("box_large", 16);
+    }
+    if (preset === "3-bed") {
+      add("bed_single", 1);
+      add("mattress_single", 1);
+      add("wardrobe_2dr", 1);
+      add("chest_drawers", 1);
+      add("bedside", 1);
+      add("box_medium", 15);
+      add("box_large", 6);
     }
 
     setQuantities(q);
@@ -632,16 +648,8 @@ export function useMove() {
     setChoices,
     form,
     setForm,
-    pickupRef,
-    destinationRef,
-    setPickupAC,
-    setDestinationAC,
     pickupAddress,
     destinationAddress,
-    setPickupAddress,
-    setDestinationAddress,
-    setPickupLL,
-    setDestinationLL,
     manualKm,
     setManualKm,
     pickupLift,
@@ -650,6 +658,8 @@ export function useMove() {
     setDeliveryLift,
     routePending,
     routeFailed,
+    routeError,
+    mapsUrl,
     retryRoute: () => {
       resetRoute();
       setRetry((n) => n + 1);
@@ -680,7 +690,7 @@ export function useMove() {
     setQty,
     clearAll,
     shareLink,
-    onPlaceChanged,
+    changeAddress,
     applyPreset,
     sendRequest,
     inventory,
