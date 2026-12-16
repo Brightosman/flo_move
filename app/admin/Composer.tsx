@@ -53,12 +53,14 @@ const button =
   "rounded-full bg-green-900 px-5 py-3 font-bold text-white disabled:opacity-50";
 export default function Composer({
   thread,
+  persistent,
   templates,
   recipient,
   initial,
   reply,
 }: {
   thread?: { id: string; subject: string };
+  persistent: boolean;
   templates: Template[];
   recipient: string;
   initial: Record<string, string>;
@@ -129,63 +131,73 @@ export default function Composer({
         <>
           {" "}
           <h1 className="text-3xl font-black">Email customer</h1>
-          <form
-            className="mt-5 rounded-xl bg-green-50 p-4"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const address = String(
-                new FormData(e.currentTarget).get("replyTo") ?? "",
-              ).trim();
-              setBusy(true);
-              setReplyStatus("");
-              try {
-                const error = await saveReplyTo(address);
-                setReplyStatus(
-                  error ||
-                    (address
-                      ? "Reply-To saved for all admins."
-                      : "Default restored."),
-                );
-              } catch {
-                setReplyStatus(
-                  "Could not confirm the change. Refresh and check the address.",
-                );
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            <fieldset
-              disabled={busy || !!review || sent}
-              className="flex min-w-0 flex-wrap items-end gap-3 disabled:opacity-60"
-            >
-              <label className="min-w-0 flex-auto text-sm font-bold">
-                Reply-To email
-                <input
-                  key={reply}
-                  className={field}
-                  type="email"
-                  name="replyTo"
-                  maxLength={254}
-                  defaultValue={reply}
-                  placeholder="office@example.com"
-                  onChange={() => setReplyStatus("")}
-                />
-              </label>
-              <button className={button}>Save Reply-To</button>
-            </fieldset>
-            <p className="mt-2 text-sm">
-              Applies to emails sent by all admins from this page. Clear and
-              save to restore the default.
+          {persistent ? (
+            <>
+              {" "}
+              <form
+                className="mt-5 rounded-xl bg-green-50 p-4"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const address = String(
+                    new FormData(e.currentTarget).get("replyTo") ?? "",
+                  ).trim();
+                  setBusy(true);
+                  setReplyStatus("");
+                  try {
+                    const error = await saveReplyTo(address);
+                    setReplyStatus(
+                      error ||
+                        (address
+                          ? "Reply-To saved for all admins."
+                          : "Default restored."),
+                    );
+                  } catch {
+                    setReplyStatus(
+                      "Could not confirm the change. Refresh and check the address.",
+                    );
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                <fieldset
+                  disabled={busy || !!review || sent}
+                  className="flex min-w-0 flex-wrap items-end gap-3 disabled:opacity-60"
+                >
+                  <label className="min-w-0 flex-auto text-sm font-bold">
+                    Reply-To email
+                    <input
+                      key={reply}
+                      className={field}
+                      type="email"
+                      name="replyTo"
+                      maxLength={254}
+                      defaultValue={reply}
+                      placeholder="office@example.com"
+                      onChange={() => setReplyStatus("")}
+                    />
+                  </label>
+                  <button className={button}>Save Reply-To</button>
+                </fieldset>
+                <p className="mt-2 text-sm">
+                  Applies to emails sent by all admins from this page. Clear and
+                  save to restore the default.
+                </p>
+                <p role="status" className="font-bold text-sm">
+                  {replyStatus}
+                </p>
+              </form>
+              <p className="mt-2 text-sm text-stone-600">
+                Open a move to fill customer details automatically, or enter
+                them here. Templates are shared with all admins.
+              </p>
+            </>
+          ) : (
+            <p className="mt-3 text-sm">
+              Choose a built-in template or write a custom message. Replies use
+              the server’s FLO_REPLY_TO address when configured.
             </p>
-            <p role="status" className="font-bold text-sm">
-              {replyStatus}
-            </p>
-          </form>
-          <p className="mt-2 text-sm text-stone-600">
-            Open a move to fill customer details automatically, or enter them
-            here. Templates are shared with all admins.
-          </p>
+          )}
         </>
       )}
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-2">
@@ -277,7 +289,7 @@ export default function Composer({
               </code>
             ))}
           </div>
-          <details hidden={!!thread} className="border-t pt-4">
+          <details hidden={!!thread || !persistent} className="border-t pt-4">
             <summary className="cursor-pointer">Manage template</summary>
             <p className="my-2 font-normal">
               Save placeholders instead of personal information. Sending a

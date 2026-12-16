@@ -1,10 +1,11 @@
 import "server-only";
-import { db } from "./store";
+import { db, persistent } from "./store";
 import { defaultRules } from "../api/quote/protectedPricing";
 import { defaultCatalogue } from "../estimator/rates";
 
 export type Rules = typeof defaultRules & { version: number };
 export async function readRules(): Promise<Rules> {
+  if (!persistent) return { ...structuredClone(defaultRules), version: 0 };
   const row = (
     await (
       await db()
@@ -33,9 +34,10 @@ export function publicRates({
   catalogue,
   categories,
 }: Rules) {
-  return { version, pricing, catalogue, categories };
+  return { version, pricing, catalogue, categories, activity: persistent };
 }
 export async function storeRules({ version, ...values }: Rules) {
+  if (!persistent) return false;
   const client = await db();
   const data = JSON.stringify(values);
   const result = await client.execute(

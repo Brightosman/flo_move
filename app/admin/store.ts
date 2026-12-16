@@ -5,6 +5,7 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import type { Job, RequestDetails, Stage } from "./model";
 
+export const persistent = process.env.FLO_USE_DATABASE === "true";
 let database: Promise<Client> | undefined;
 async function connect() {
   let url = process.env.TURSO_DATABASE_URL;
@@ -65,6 +66,7 @@ async function connect() {
   return client;
 }
 export function db() {
+  if (!persistent) throw Error("Database disabled");
   return (database ??= connect().catch((error) => {
     database = undefined;
     throw error;
@@ -128,6 +130,7 @@ export async function updateJob(
 }
 
 export async function readReplyTo() {
+  if (!persistent) return process.env.FLO_REPLY_TO?.trim() || "";
   const { rows } = await (
     await db()
   ).execute("SELECT reply_to FROM flo_email_settings WHERE id=1");

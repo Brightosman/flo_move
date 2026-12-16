@@ -414,7 +414,7 @@ export function useMove() {
     };
   }, [flush]);
   useEffect(() => {
-    if (!pricingCalc) return;
+    if (!rates.activity || !pricingCalc) return;
     pendingActivity.current = JSON.stringify({
       ...JSON.parse(pricingKey),
       visit: (visit.current.id ||= Array.from(
@@ -428,7 +428,7 @@ export function useMove() {
     });
     const timer = setTimeout(flush, 10000);
     return () => clearTimeout(timer);
-  }, [pricingCalc, pricingKey, flush]);
+  }, [pricingCalc, pricingKey, flush, rates.activity]);
 
   // Quantity helpers
   function setQty(id: string, next: number) {

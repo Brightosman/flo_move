@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { openSession, signedIn, closeSession, changePassword } from "./auth";
 import { stages, type Stage } from "./model";
-import { updateJob } from "./store";
+import { persistent, updateJob } from "./store";
 
 export async function login(form: FormData) {
   const ok = await openSession(
@@ -19,6 +19,7 @@ export async function logout() {
 }
 export async function saveJob(form: FormData) {
   if (!(await signedIn())) redirect("/admin");
+  if (!persistent) redirect("/admin");
   const field = (key: string) => String(form.get(key) ?? "").trim();
   const amount = (key: string) =>
     field(key) === "" ? null : Math.round(Number(field(key)) * 100);
@@ -58,7 +59,6 @@ export async function saveJob(form: FormData) {
 
 import { readRules, storeRules } from "./rules";
 import { fieldsFor } from "./fields";
-
 
 export async function saveRules(form: FormData) {
   if (!(await signedIn())) redirect("/admin");

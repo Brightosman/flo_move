@@ -1,3 +1,4 @@
+import { persistent } from "./store";
 import AdminUsers from "./AdminUsers";
 import { currentAdmin, listAdmins } from "./auth";
 import { readRules } from "./rules";
@@ -41,6 +42,59 @@ const button =
   "rounded-full bg-green-900 px-6 py-3 font-bold text-white hover:bg-green-800";
 export default async function Settings({ tab }: { tab: keyof typeof hints }) {
   const rules = await readRules();
+  if (!persistent)
+    return (
+      <section className="rounded-2xl bg-white p-6">
+        <h1 className="mb-4 text-3xl font-black">{tabs[tab]}</h1>
+        {tab === "account" ? (
+          <p>
+            Signed in as {await currentAdmin()}. Change FLO_ADMIN_USERNAME and
+            FLO_ADMIN_PASSWORD in the server environment and redeploy to update
+            access.
+          </p>
+        ) : (
+          <>
+            <p className="mb-5 text-sm">
+              Read-only settings from the deployed site.
+            </p>
+            {tab === "catalogue" || tab === "volumes" ? (
+              rules.categories.map((category) => (
+                <details key={category} className="border-t py-3">
+                  <summary className="cursor-pointer font-bold">
+                    {category}
+                  </summary>
+                  {Object.entries(rules.catalogue)
+                    .filter(([, v]) => v.category === category)
+                    .map(([id, v]) => (
+                      <p className="my-3" key={id}>
+                        {v.name} ·{" "}
+                        {Object.entries(v.volumes)
+                          .map(([k, n]) => k + " " + n + " m³")
+                          .join(", ")}
+                      </p>
+                    ))}
+                </details>
+              ))
+            ) : tab === "users" ? null : (
+              <dl>
+                {fieldsFor(tab, rules).map((f) => (
+                  <div
+                    key={f.name}
+                    className="flex justify-between gap-3 border-t py-3"
+                  >
+                    <dt>{f.label}</dt>
+                    <dd className="font-bold">
+                      {f.value}
+                      {tab === "margins" ? "%" : ""}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </>
+        )}
+      </section>
+    );
   return (
     <section className="rounded-2xl border bg-white p-5 sm:p-8">
       <h1 className="mb-2 text-3xl font-black">{tabs[tab]}</h1>

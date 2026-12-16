@@ -3,7 +3,7 @@ import {readReplyTo} from "@/app/admin/store";
 
 import { readRules, publicRates } from "@/app/admin/rules";
 import { calculateQuote } from "../protectedPricing";
-import { saveRequest, notification } from "@/app/admin/store";
+import { persistent,saveRequest, notification } from "@/app/admin/store";
 import { Resend } from "resend";
 import { CustomerConfirmationEmail } from "@/components/emails/CustomerConfirmationEmail";
 import { NextResponse } from "next/server";
@@ -288,7 +288,7 @@ export async function POST(req: Request) {
 
   let id: string | undefined;
   try {
-    id = await saveRequest({
+    if(persistent)id = await saveRequest({
       name,
       email,
       phone,

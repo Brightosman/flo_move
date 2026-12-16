@@ -1,4 +1,12 @@
-# FloRemoval admin
+# FloRemoval admin without a database
+
+Set FLO_ADMIN_USERNAME and FLO_ADMIN_PASSWORD as server-only variables in Vercel Production and redeploy. Use .env.local for development. The password must have at least eight characters. Use a unique random password and never commit credentials. FLO_ADMIN_KEY is optional additional signing material. Changes to credentials invalidate signed cookies on redeployment. Sessions expire after eight hours. Sign out clears the local cookie.
+
+The default mode never opens a database. Both calculators use bundled rates and inventory. Settings are read-only. Configure RESEND_API_KEY for customer requests and dashboard mail. FLO_REPLY_TO sets the customer reply address. The office receives quote requests by email. Bookings, estimator history and custom templates are not persisted. Existing database records are left untouched.
+
+## Optional legacy database mode
+
+The following instructions apply only with FLO_USE_DATABASE=true. This mode uses separate database accounts and does not use the environment login above.
 
 Visit /admin and sign in as admin@admin.com. Run npm run admin:password in the project directory to display the initial local password privately. On a fresh checkout the first run creates FLO_ADMIN_KEY in .env.local. Restart Next.js after changing the key. The initial password derives from the signing key and works only until changed. The admin account is created on first sign-in and stores a salted password hash. Use Account to change the password and invalidate existing sessions. Replacing the signing key invalidates sessions without resetting an existing password.
 

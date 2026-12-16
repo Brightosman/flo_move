@@ -10,6 +10,7 @@ export type CatalogueEntry = {
   keywords?: string[];
 };
 export type PublicRates = {
+  activity?: boolean;
   version: number;
   pricing: typeof DEFAULT_PRICING;
   catalogue: Record<string, CatalogueEntry>;

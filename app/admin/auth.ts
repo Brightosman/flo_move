@@ -7,12 +7,13 @@ import {
   scrypt,
 } from "node:crypto";
 import { cookies } from "next/headers";
-import { db } from "./store";
+import { ready, envAdmin, loginEnv, logoutEnv } from "./envAuth";
+import { db, persistent } from "./store";
 
 const cookie = "flo_admin";
 const lifetime = 8 * 60 * 60;
 const key = process.env.FLO_ADMIN_KEY ?? "";
-export const configured = key.length >= 32;
+export const configured = persistent ? key.length >= 32 : ready;
 export const username = "admin@admin.com";
 const originalLogin = "admin@admin";
 const hash = (value: string) => createHash("sha256").update(value).digest();
@@ -68,6 +69,7 @@ async function sessionToken() {
   return tokenHash((await cookies()).get(cookie)?.value ?? "");
 }
 export async function currentAdmin() {
+  if (!persistent) return envAdmin();
   if (!configured || !(await cookies()).has(cookie)) return null;
   const { rows } = await (
     await db()
@@ -96,6 +98,7 @@ const options = {
   secure: process.env.NODE_ENV === "production",
 };
 export async function openSession(login: string, password: string) {
+  if (!persistent) return loginEnv(login, password);
   login = login.trim().toLowerCase();
   const digest = await verify(login, password);
   if (!digest) return false;
@@ -114,6 +117,7 @@ export async function openSession(login: string, password: string) {
   return true;
 }
 export async function closeSession() {
+  if (!persistent) return logoutEnv();
   if (configured)
     await (
       await db()
@@ -128,6 +132,7 @@ async function credentials(password: string) {
   return [salt, await passwordHash(password, salt)];
 }
 export async function changePassword(current: string, next: string) {
+  if (!persistent) return false;
   const login = await currentAdmin();
   if (!login || next.length < 8 || next.length > 256 || next === current)
     return false;
@@ -153,6 +158,7 @@ export async function listAdmins() {
   return { me, users: rows.map((r) => String(r.login)) };
 }
 export async function manageAdmin(form: FormData) {
+  if (!persistent) return "Managed in environment settings.";
   const get = (name: string) => String(form.get(name) ?? "");
   const actor = await currentAdmin();
   if (!actor) return "Sign in again.";

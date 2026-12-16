@@ -748,5 +748,5 @@ function Intro(){return (<> <h1 className="text-3xl font-black tracking-tight sm
         </h1>
         <p className="mb-7 mt-3 text-stone-600">
           Tell us about your move. We’ll review the details and confirm your
-          price. We save estimate details for service planning, without your contact details or addresses.
+          price.
         </p> </>)}

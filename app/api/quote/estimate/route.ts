@@ -1,3 +1,4 @@
+import { persistent } from "@/app/admin/store";
 import { after } from "next/server";
 import { recordEstimate } from "@/app/admin/activity";
 import { calculateQuote } from "../protectedPricing";
@@ -15,7 +16,7 @@ export async function POST(request: Request) {
       return Response.json({ rates: publicRates(rules) }, { headers });
     const quote = calculateQuote(input, rules);
     const { plan } = quote;
-    if (input.visit)
+    if (persistent && input.visit)
       after(async () => {
         try {
           await recordEstimate(input, quote);

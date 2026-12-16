@@ -1,3 +1,4 @@
+import { persistent } from "./store";
 import Received from "./Received";
 import SentEmails from "./SentEmails";
 import EmailPanel from "./EmailPanel";
@@ -280,11 +281,14 @@ export default async function Admin({
         </form>
       </div>
     );
+  const available = (key: string) =>
+    persistent || !["estimates", "users", "volumes"].includes(key);
   const tab =
-    params.tab && Object.hasOwn(tabs, params.tab)
+    params.tab && available(params.tab) && Object.hasOwn(tabs, params.tab)
       ? (params.tab as keyof typeof tabs)
       : "inbox";
-  const jobs = tab === "inbox" ? await listJobs().catch(() => null) : [];
+  const jobs =
+    persistent && tab === "inbox" ? await listJobs().catch(() => null) : [];
   const job = jobs?.find((j) => j.id === params.job);
   return (
     <div className="-mx-4 min-h-screen bg-[#f6f6f1] px-4 pb-14 text-[#143c2f] md:-mx-10 md:px-10">
@@ -303,17 +307,19 @@ export default async function Admin({
           </form>
         </header>
         <nav className="mb-6 flex flex-wrap gap-2" aria-label="Administration">
-          {Object.entries(tabs).map(([id, title]) => (
-            <Link
-              key={id}
-              prefetch={false}
-              aria-current={tab === id ? "page" : undefined}
-              href={id === "inbox" ? "/admin" : "/admin?tab=" + id}
-              className="rounded-full border border-stone-200 bg-white px-4 py-2 text-sm font-bold hover:border-green-800 aria-[current=page]:bg-green-900 aria-[current=page]:text-white"
-            >
-              {title}
-            </Link>
-          ))}
+          {Object.entries(tabs)
+            .filter(([id]) => available(id))
+            .map(([id, title]) => (
+              <Link
+                key={id}
+                prefetch={false}
+                aria-current={tab === id ? "page" : undefined}
+                href={id === "inbox" ? "/admin" : "/admin?tab=" + id}
+                className="rounded-full border border-stone-200 bg-white px-4 py-2 text-sm font-bold hover:border-green-800 aria-[current=page]:bg-green-900 aria-[current=page]:text-white"
+              >
+                {!persistent && id === "inbox" ? "Overview" : title}
+              </Link>
+            ))}
         </nav>
         {params.saved === "1" && (job || tab !== "inbox") && (
           <p role="status" className="mb-5 rounded-xl bg-green-100 p-3">
@@ -351,6 +357,22 @@ export default async function Admin({
           <Estimates page={Number(params.page)} />
         ) : tab !== "inbox" ? (
           <Settings tab={tab} />
+        ) : !persistent ? (
+          <section className="rounded-2xl bg-white p-7">
+            <h1 className="text-3xl font-black">Moves & enquiries</h1>
+            <p className="my-4">
+              Quote requests go to the office by email. Open Sent emails to see
+              the notifications and Email inbox to check customer replies.
+            </p>
+            <Link className="font-bold underline" href="/admin?tab=sent">
+              View sent emails
+            </Link>
+            <p className="mt-6 text-sm text-stone-600">
+              This site runs without a database. Booking records and estimator
+              activity are not saved. Pricing and inventory reflect the deployed
+              configuration.
+            </p>
+          </section>
         ) : !jobs ? (
           <p role="alert">
             Storage unavailable. Check your database connection and reload.

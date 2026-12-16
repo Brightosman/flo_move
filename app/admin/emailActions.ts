@@ -3,7 +3,7 @@ import { incoming, recipientOf, threadHeaders } from "./incoming";
 import { Resend } from "resend";
 import { randomUUID } from "node:crypto";
 import { signedIn } from "./auth";
-import { db, readReplyTo } from "./store";
+import { persistent, db, readReplyTo } from "./store";
 import { revalidatePath } from "next/cache";
 
 function valid(subject: string, body: string) {
@@ -26,6 +26,7 @@ export async function saveTemplate(
   remove = false,
 ) {
   if (!(await signedIn())) return "Sign in again.";
+  if (!persistent) return "Managed in site configuration.";
   if (!remove && (!valid(subject, body) || !name.trim() || name.length > 80))
     return "Enter a template name, subject and message.";
   const result = await (
@@ -53,6 +54,7 @@ export async function saveTemplate(
 }
 export async function saveReplyTo(value: string) {
   if (!(await signedIn())) return "Sign in again.";
+  if (!persistent) return "Managed in site configuration.";
   if (typeof value !== "string") return "Enter one valid email address.";
   const address = value.trim();
   if (

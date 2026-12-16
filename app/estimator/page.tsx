@@ -374,6 +374,6 @@ function LabeledNumberSm({
 function Intro(){return (<> <header className="mb-4 sm:mb-6 text-center">
           <h1 className="text-2xl sm:text-3xl font-bold text-[#1B5E20]">Volume & Cost Estimator</h1>
           <p className="mt-1 text-sm sm:text-base text-[#555]">
-            Choose a preset or add items below. For a closer estimate, enter packed dimensions and driving distance. Contact details are only needed to request a quote. We save estimate details for service planning, without your contact details or addresses.
+            Choose a preset or add items below. For a closer estimate, enter packed dimensions and driving distance. Contact details are only needed to request a quote.
           </p>
         </header> </>)}
